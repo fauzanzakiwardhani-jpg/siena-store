@@ -1,0 +1,63 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id          Int               @id @default(autoincrement())
+  name        String
+  description String            @default("")
+  price       Int
+  stock       Int
+  imageUrl    String
+  createdAt   DateTime          @default(now())
+  items       TransactionItem[]
+}
+
+model Transaction {
+  id               Int               @id @default(autoincrement())
+  invoiceNumber    String            @unique
+  customerName     String
+  customerEmail    String
+  customerWhatsapp String
+  subtotal         Int
+  uniqueCode       Int
+  totalAmount      Int
+  paymentMethod    String // 'qris' | 'bank_transfer'
+  senderName       String?
+  proofImageUrl    String?
+  rejectionReason  String?
+  status           String            @default("pending") // pending | waiting_verification | paid | rejected | expired
+  expiredAt        DateTime
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  items            TransactionItem[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model TransactionItem {
+  id              Int         @id @default(autoincrement())
+  transactionId   Int
+  productId       Int
+  quantity        Int
+  priceAtPurchase Int
+  transaction     Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  product         Product     @relation(fields: [productId], references: [id])
+
+  @@index([transactionId])
+}
+
+model PaymentSetting {
+  id            Int      @id @default(1)
+  bankName      String
+  accountNumber String
+  accountHolder String
+  qrisImageUrl  String?
+  updatedAt     DateTime @updatedAt
+}

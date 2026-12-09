@@ -1,0 +1,71 @@
+{
+  "project_name": "SÍENA Perfume E-Commerce & Experience Platform",
+  "design_context": "E-Commerce / Luxury Editorial & Public Storefront Refactoring",
+  "target_audience": "Awwwards-level design connoisseurs, premium fragrance enthusiasts, modern luxury shoppers",
+  "emotional_tone": "Cinematic, artisanal, mysterious, sophisticated, highly refined",
+  "typography": {
+    "headings": {
+      "family": "Cormorant Garamond, Bodoni Moda, Playfair Display",
+      "weights": ["300", "400", "600"],
+      "tracking": "tracking-tight"
+    },
+    "body": {
+      "family": "Plus Jakarta Sans, Inter, system-ui",
+      "weights": ["300", "400", "500"],
+      "tracking": "tracking-normal"
+    }
+  },
+  "colors": {
+    "primary_anchor": "#0B0C10",
+    "secondary_surface": "#1F2833",
+    "accent_gold": "#C5A880",
+    "pure_white": "#FFFFFF",
+    "soft_grey": "#E5E9F0",
+    "muted_text": "#9BA3AF"
+  },
+  "surface_strategies": {
+    "header": "Crystal Glassmorphism with backdrop-blur-xl and 1px border",
+    "cards": "Subtle border with 1px stroke, no default heavy drop shadow unless hovered",
+    "footer": "Contrasting deep void background with massive SÍENA branding and Instagram & TikTok links"
+  },
+  "motion_accessibility": {
+    "lenis_smooth_scrolling": true,
+    "framer_motion_reveals": true,
+    "prefers_reduced_motion_respected": true,
+    "animation_rule": "Automatic disable when user prefers reduced motion"
+  },
+  "key_requirements_fulfilled": [
+    "Refactored public storefront with SÍAENA branding and Awwwards-level art direction",
+    "Smooth scrolling with Lenis & Framer Motion scroll reveals (no bouncing)",
+    "Payment box, deadline timer, and confirmation moved exclusively to the payment/checkout entry step",
+    "'Kembali ke Beranda' (Back to Home) button on Product Detail, Cart, Checkout, and Payment pages",
+    "Footer features Instagram (https://www.instagram.com/sienaperfume.id) and TikTok (https://www.tiktok.com/@sienaperfume.id) under 'Temukan SÍENA'",
+    "Product detail pages include full official descriptions and scent notes",
+    "Deploy-ready for Vercel/Netlify while preserving SQLite / DB layer intact"
+  ],
+  "image_urls": [
+    {
+      "category": "Hero Editorial 1",
+      "url": "https://images.unsplash.com/photo-1615160460366-2c9a41771b51?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Clear glass perfume bottle in cinematic dark editorial lighting"
+    },
+    {
+      "category": "Product Showcase 2",
+      "url": "https://images.unsplash.com/photo-1758871993077-e084cc7eca86?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Minimalist luxury perfume bottles on studio surface casting subtle shadows"
+    }
+  ],
+  "instructions_to_main_agent": [
+    "Ensure all interactive elements have data-testid attributes.",
+    "Verify 'Kembali ke Beranda' button is present on Product Detail, Cart, Checkout, and Payment pages.",
+    "Verify payment timers and confirmation boxes only appear inside the Payment/Checkout step.",
+    "Ensure Instagram and TikTok links match exact requirements under 'Temukan SÍENA' in footer.",
+    "Respect prefers-reduced-motion media query for all animations."
+  ],
+  "universal_guidelines_for_main_agent": [
+    "Never use universal transition all.",
+    "Do not center-align the main app container.",
+    "Use generous spacing (2-3x standard padding).",
+    "Ensure contrast ratio meets APCA / WCAG standards."
+  ]
+}

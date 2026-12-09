@@ -1,0 +1,11 @@
+node_modules
+.next
+next-env.d.ts
+*.tsbuildinfo
+.env
+prisma/dev.db
+prisma/dev.db-journal
+public/uploads/proofs/*
+!public/uploads/proofs/.gitkeep
+public/uploads/qris/*
+!public/uploads/qris/default-qris.jpeg
