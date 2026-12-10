@@ -7,9 +7,9 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && npx prisma db seed && next build",
+    "build": "prisma generate && prisma db push && next build",
     "start": "next start",
-    "postinstall": "prisma generate && prisma db push",
+    "postinstall": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:setup": "prisma db push && tsx prisma/seed.ts",
