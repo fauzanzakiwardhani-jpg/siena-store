@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDateTime, formatRupiah, padCode, wibDate } from '@/lib/format';
 import { METHOD_LABEL, REJECT_REASONS, STATUS_LABEL, type TxStatus } from '@/lib/constants';
@@ -79,7 +80,17 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-5 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Dashboard Transaksi</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Dashboard Transaksi</h1>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/products" className="btn">
+            Manajemen Produk
+          </Link>
+          <Link href="/admin/settings" className="btn-ghost">
+            Pengaturan Pembayaran
+          </Link>
+        </div>
+      </div>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Ringkasan">
         {kpis.map((k) => (
