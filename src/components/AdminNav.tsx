@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 const LINKS = [
   { href: '/admin/dashboard', label: 'Dashboard Transaksi' },
+  { href: '/admin/products', label: 'Manajemen Produk' },
   { href: '/admin/settings', label: 'Pengaturan Pembayaran' },
 ];
 
