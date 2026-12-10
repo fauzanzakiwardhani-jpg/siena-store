@@ -24,14 +24,22 @@ model Transaction {
   customerName     String
   customerEmail    String
   customerWhatsapp String
+  province         String            @default("")
+  city             String            @default("")
+  shippingAddress  String            @default("")
   subtotal         Int
+  shippingCost     Int               @default(0)
+  shippingNote     String?
   uniqueCode       Int
   totalAmount      Int
   paymentMethod    String // 'qris' | 'bank_transfer'
   senderName       String?
   proofImageUrl    String?
   rejectionReason  String?
-  status           String            @default("pending") // pending | waiting_verification | paid | rejected | expired
+  courier          String?
+  trackingNumber   String?
+  shippingStatus   String            @default("unshipped") // unshipped | packed | shipped | delivered
+  status           String            @default("pending") // waiting_shipping | pending | waiting_verification | paid | rejected | expired
   expiredAt        DateTime
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
