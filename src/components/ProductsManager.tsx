@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { formatRupiah } from '@/lib/format';
 
 export type ProductItem = {
   id: number;
@@ -115,63 +116,62 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Form Tambah / Edit Produk */}
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-neutral-200 bg-white p-5 shadow-sm">
+      <form onSubmit={handleSubmit} className="card space-y-4 p-5 sm:p-6">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-medium">
+          <h2 className="font-semibold tracking-tight">
             {editingId ? `Edit Produk #${editingId}` : 'Tambah Produk Baru'}
           </h2>
           {editingId && (
-            <button
-              type="button"
-              onClick={resetForm}
-              className="text-sm text-neutral-500 underline hover:text-neutral-800"
-            >
+            <button type="button" onClick={resetForm} className="btn-ghost !px-3 !py-1.5 text-xs">
               Batal Edit
             </button>
           )}
         </div>
 
         {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
-          </div>
+          </p>
         )}
         {success && (
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+          <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
             {success}
-          </div>
+          </p>
         )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-sm font-medium">Nama Produk *</label>
+            <label className="label" htmlFor="p-name">Nama Produk *</label>
             <input
+              id="p-name"
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Contoh: Siena Eau de Parfum 50ml"
-              className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-900"
+              className="input"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium">URL Gambar *</label>
+            <label className="label" htmlFor="p-image">URL Gambar *</label>
             <input
+              id="p-image"
               type="text"
               required
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
               placeholder="https://... atau /images/produk.jpg"
-              className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-900"
+              className="input"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium">Harga (Rp) *</label>
+            <label className="label" htmlFor="p-price">Harga (Rp) *</label>
             <input
+              id="p-price"
               type="number"
               min={0}
               step={1}
@@ -179,13 +179,14 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               placeholder="150000"
-              className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-900"
+              className="input"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium">Stok *</label>
+            <label className="label" htmlFor="p-stock">Stok *</label>
             <input
+              id="p-stock"
               type="number"
               min={0}
               step={1}
@@ -193,111 +194,112 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
               value={stock}
               onChange={(e) => setStock(e.target.value)}
               placeholder="25"
-              className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-900"
+              className="input"
             />
           </div>
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium">Deskripsi</label>
+          <label className="label" htmlFor="p-desc">Deskripsi</label>
           <textarea
+            id="p-desc"
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Deskripsi aroma, ukuran, atau detail produk..."
-            className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-900"
+            className="input"
           />
         </div>
 
-        <div className="flex gap-3">
-          <button
-            type="submit"
-            disabled={loading}
-            className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
-          >
-            {loading ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Tambah Produk'}
+        <div>
+          <button type="submit" disabled={loading} className="btn">
+            {loading ? 'Menyimpan…' : editingId ? 'Simpan Perubahan' : 'Tambah Produk'}
           </button>
         </div>
       </form>
 
       {/* Daftar Produk */}
-      <div className="space-y-3">
-        <h2 className="text-lg font-medium">Daftar Produk ({products.length})</h2>
+      <section className="card p-4 sm:p-5">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-semibold tracking-tight">Daftar Produk ({products.length})</h2>
+        </div>
 
-        {products.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500">
-            Belum ada produk. Tambahkan produk pertama Anda menggunakan form di atas.
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white shadow-sm">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase text-neutral-600">
-                <tr>
-                  <th className="px-4 py-3">Produk</th>
-                  <th className="px-4 py-3">Harga</th>
-                  <th className="px-4 py-3">Stok</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200">
-                {products.map((p) => (
-                  <tr key={p.id} className="hover:bg-neutral-50">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={p.imageUrl}
-                          alt={p.name}
-                          className="h-12 w-12 rounded-lg border border-neutral-200 object-cover"
-                        />
-                        <div>
-                          <div className="font-medium text-neutral-900">{p.name}</div>
-                          {p.description && (
-                            <div className="line-clamp-1 max-w-xs text-xs text-neutral-500">
-                              {p.description}
-                            </div>
-                          )}
-                        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[680px] text-left text-sm">
+            <thead className="text-xs uppercase tracking-wide text-mute">
+              <tr>
+                <th className="px-3 py-2 font-medium">Produk</th>
+                <th className="px-3 py-2 font-medium">Harga</th>
+                <th className="px-3 py-2 font-medium">Stok</th>
+                <th className="px-3 py-2 text-right font-medium">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-black/[.06]">
+              {products.map((p) => (
+                <tr key={p.id} className="transition hover:bg-black/[.03]">
+                  <td className="px-3 py-3">
+                    <div className="flex items-center gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={p.imageUrl}
+                        alt={p.name}
+                        className="h-12 w-12 rounded-xl border border-black/10 object-cover"
+                      />
+                      <div>
+                        <div className="font-medium text-ink">{p.name}</div>
+                        {p.description && (
+                          <div className="line-clamp-1 max-w-md text-xs text-mute">
+                            {p.description}
+                          </div>
+                        )}
                       </div>
-                    </td>
-                    <td className="px-4 py-3 font-medium">
-                      Rp {p.price.toLocaleString('id-ID')}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                          p.stock > 0
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-red-100 text-red-800'
-                        }`}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 font-medium tabular-nums">
+                    {formatRupiah(p.price)}
+                  </td>
+                  <td className="px-3 py-3">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        p.stock > 0
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-red-100 text-red-800'
+                      }`}
+                    >
+                      {p.stock > 0 ? `${p.stock} tersedia` : 'Habis'}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3 text-right">
+                    <div className="inline-flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => startEdit(p)}
+                        className="btn-ghost !px-3 !py-1.5 text-xs"
                       >
-                        {p.stock > 0 ? `${p.stock} tersedia` : 'Habis'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => startEdit(p)}
-                          className="rounded-md border border-neutral-300 px-2.5 py-1 text-xs font-medium hover:bg-neutral-100"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(p.id, p.name)}
-                          className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
-                        >
-                          Hapus
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(p.id, p.name)}
+                        className="btn-danger !px-3 !py-1.5 text-xs"
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {products.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-3 py-10 text-center text-mute">
+                    Belum ada produk. Tambahkan produk pertama Anda menggunakan form di atas.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }
