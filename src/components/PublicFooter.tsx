@@ -4,10 +4,12 @@ import { ArrowUpRight } from 'lucide-react';
 function InstagramLogo() {
   return (
     <svg
+      width="18"
+      height="18"
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"
-      className="h-4 w-4 shrink-0"
+      style={{ display: 'inline-block', flexShrink: 0 }}
     >
       <defs>
         <radialGradient id="siena-ig-grad" cx="30%" cy="107%" r="150%">
@@ -44,10 +46,12 @@ function InstagramLogo() {
 function TikTokLogo() {
   return (
     <svg
+      width="18"
+      height="18"
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"
-      className="h-4 w-4 shrink-0"
+      style={{ display: 'inline-block', flexShrink: 0 }}
     >
       <rect width="20" height="20" x="2" y="2" rx="5" ry="5" fill="#000000" />
       <path
