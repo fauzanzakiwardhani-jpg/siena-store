@@ -8,6 +8,7 @@ import { METHOD_LABEL, type PaymentMethod, type TxStatus } from '@/lib/constants
 import Countdown from '@/components/Countdown';
 import CopyButton from '@/components/CopyButton';
 import ConfirmForm from '@/components/ConfirmForm';
+import CancelOrderButton from '@/components/CancelOrderButton';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Pembayaran', robots: { index: false, follow: false } };
@@ -45,6 +46,8 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
   const tail = totalStr.slice(-3);
   const code = padCode(trx.uniqueCode);
 
+  const isCancelledByUser = trx.rejectionReason === 'Dibatalkan oleh pembeli';
+
   return (
     <div className="mx-auto max-w-3xl space-y-5 px-5 py-10 sm:px-8">
       <Link href="/" className="inline-flex min-h-11 items-center text-sm text-mute hover:text-ink" data-testid="back-home-button">← Kembali ke Beranda</Link>
@@ -71,8 +74,14 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
         </StatusBanner>
       )}
       {status === 'expired' && (
-        <StatusBanner tone="gray" title="Waktu pembayaran habis">
-          Pesanan ini kedaluwarsa dan stok telah dikembalikan. Silakan <Link href="/" className="underline">buat pesanan baru</Link>.
+        <StatusBanner
+          tone="gray"
+          title={isCancelledByUser ? 'Pesanan dibatalkan' : 'Waktu pembayaran habis'}
+        >
+          {isCancelledByUser
+            ? 'Pesanan ini telah Anda batalkan dan stok produk sudah dikembalikan.'
+            : 'Pesanan ini kedaluwarsa dan stok telah dikembalikan.'}{' '}
+          Silakan <Link href="/" className="underline">buat pesanan baru</Link>.
         </StatusBanner>
       )}
 
@@ -137,6 +146,7 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
           </section>
 
           <ConfirmForm invoice={trx.invoiceNumber} />
+          <CancelOrderButton invoice={trx.invoiceNumber} />
         </>
       )}
 
