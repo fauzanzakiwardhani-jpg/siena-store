@@ -19,6 +19,7 @@ export default async function SettingsPage() {
           accountNumber: s?.accountNumber ?? '',
           accountHolder: s?.accountHolder ?? '',
           qrisImageUrl: s?.qrisImageUrl ?? null,
+          qrisPayload: s?.qrisPayload ?? '',
         }}
       />
     </main>
