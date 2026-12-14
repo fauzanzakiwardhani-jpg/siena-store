@@ -90,5 +90,39 @@ export function isJavaProvince(province: string): boolean {
   return (JAVA_PROVINCES as readonly string[]).includes(province.trim());
 }
 
+export const COURIERS = [
+  'JNE',
+  'J&T Express',
+  'SiCepat',
+  'AnterAja',
+  'Paxel',
+  'ID Express',
+  'SPX Express',
+  'Pos Indonesia',
+  'GoSend / GrabExpress',
+] as const;
+
+export const SHIPPING_STATUSES = ['unshipped', 'packed', 'shipped', 'delivered'] as const;
+export type ShippingStatus = (typeof SHIPPING_STATUSES)[number];
+
+export const SHIPPING_STATUS_LABEL: Record<ShippingStatus, string> = {
+  unshipped: 'Menunggu Pengemasan',
+  packed: 'Sedang Dikemas',
+  shipped: 'Dalam Pengiriman',
+  delivered: 'Paket Diterima',
+};
+
+export function getCourierTrackingUrl(courier: string | null, trackingNumber: string | null): string {
+  const resi = encodeURIComponent((trackingNumber ?? '').trim());
+  const c = (courier ?? '').toLowerCase();
+  if (c.includes('jne')) return `https://www.jne.co.id/id/tracking/trace`;
+  if (c.includes('j&t')) return `https://jet.co.id/track`;
+  if (c.includes('sicepat')) return `https://www.sicepat.com/checkAwb`;
+  if (c.includes('anteraja')) return `https://anteraja.id/tracking`;
+  if (c.includes('paxel')) return `https://paxel.co/id/lacak-pengiriman`;
+  if (c.includes('pos')) return `https://www.posindonesia.co.id/id/tracking`;
+  return `https://cekresi.com/?noresi=${resi}`;
+}
+
 export const SESSION_COOKIE = 'admin_session';
 export const SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 jam
