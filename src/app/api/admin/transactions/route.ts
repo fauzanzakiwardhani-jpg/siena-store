@@ -27,16 +27,25 @@ export async function GET(req: Request) {
     if (q) where.OR = [{ invoiceNumber: { contains: q } }, { customerName: { contains: q } }];
 
     const todayStart = startOfDayWib(wibDate());
-    const [rows, paidAgg, waiting, pending, today] = await Promise.all([
+    const [rows, paidAgg, waiting, pending, today, cartEventsCount, paidCount] = await Promise.all([
       prisma.transaction.findMany({ where, include: withItems, orderBy: { createdAt: 'desc' }, take: 300 }),
       prisma.transaction.aggregate({ where: { status: 'paid' }, _sum: { totalAmount: true } }),
       prisma.transaction.count({ where: { status: 'waiting_verification' } }),
       prisma.transaction.count({ where: { status: 'pending' } }),
       prisma.transaction.count({ where: { createdAt: { gte: todayStart } } }),
+      prisma.cartEvent.count(),
+      prisma.transaction.count({ where: { status: 'paid' } }),
     ]);
 
     return NextResponse.json({
-      kpi: { revenue: paidAgg._sum.totalAmount ?? 0, waitingVerification: waiting, pending, today },
+      kpi: {
+        revenue: paidAgg._sum.totalAmount ?? 0,
+        waitingVerification: waiting,
+        pending,
+        today,
+        cartEvents: cartEventsCount,
+        paidOrders: paidCount,
+      },
       items: rows.map(toTxRow),
     });
   } catch (e) {
