@@ -8,6 +8,7 @@ import StatusBadge from './StatusBadge';
 
 const TABS: { key: 'all' | TxStatus; label: string }[] = [
   { key: 'all', label: 'Semua' },
+  { key: 'waiting_shipping', label: STATUS_LABEL.waiting_shipping },
   { key: 'waiting_verification', label: STATUS_LABEL.waiting_verification },
   { key: 'pending', label: STATUS_LABEL.pending },
   { key: 'paid', label: STATUS_LABEL.paid },
@@ -45,7 +46,6 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
       setItems(data.items);
       setKpi(data.kpi);
       setError('');
-      // Buka otomatis modal jika datang dari link notifikasi (?invoice=...)
       if (initialInvoice && !autoOpened.current) {
         autoOpened.current = true;
         const hit = (data.items as TxRow[]).find((i) => i.invoiceNumber === initialInvoice);
@@ -61,7 +61,7 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
   useEffect(() => {
     setLoading(true);
     load();
-    const t = setInterval(load, 30000); // auto-refresh
+    const t = setInterval(load, 30000);
     return () => clearInterval(t);
   }, [load]);
 
@@ -107,11 +107,12 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
         {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="w-full min-w-[840px] text-left text-sm">
             <thead className="text-xs uppercase tracking-wide text-mute">
               <tr>
                 <th className="px-3 py-2 font-medium">Invoice</th>
                 <th className="px-3 py-2 font-medium">Pembeli</th>
+                <th className="px-3 py-2 font-medium">Tujuan</th>
                 <th className="px-3 py-2 font-medium">Metode</th>
                 <th className="px-3 py-2 text-right font-medium">Total</th>
                 <th className="px-3 py-2 font-medium">Status</th>
@@ -124,6 +125,7 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
                   className="cursor-pointer transition hover:bg-black/[.03] focus-visible:bg-black/[.04] focus-visible:outline-none">
                   <td className="px-3 py-3 font-medium">{r.invoiceNumber}</td>
                   <td className="px-3 py-3">{r.customerName}</td>
+                  <td className="px-3 py-3 text-mute">{r.city ? `${r.city}, ${r.province}` : '—'}</td>
                   <td className="px-3 py-3">{METHOD_LABEL[r.paymentMethod]}</td>
                   <td className="px-3 py-3 text-right tabular-nums">{formatRupiah(r.totalAmount)}</td>
                   <td className="px-3 py-3"><StatusBadge status={r.status} /></td>
@@ -131,10 +133,10 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
                 </tr>
               ))}
               {!loading && items.length === 0 && (
-                <tr><td colSpan={6} className="px-3 py-10 text-center text-mute">Tidak ada transaksi.</td></tr>
+                <tr><td colSpan={7} className="px-3 py-10 text-center text-mute">Tidak ada transaksi.</td></tr>
               )}
               {loading && (
-                <tr><td colSpan={6} className="px-3 py-10 text-center text-mute">Memuat…</td></tr>
+                <tr><td colSpan={7} className="px-3 py-10 text-center text-mute">Memuat…</td></tr>
               )}
             </tbody>
           </table>
@@ -156,14 +158,21 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
   );
 }
 
-/* ───────────── Modal verifikasi side-by-side ───────────── */
+/* ───────────── Modal verifikasi & pengaturan ongkir ───────────── */
 function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => void; onUpdated: (r: TxRow) => void }) {
   const [zoom, setZoom] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reasonPick, setReasonPick] = useState<string>(REJECT_REASONS[0]);
   const [reasonOther, setReasonOther] = useState('');
+  const [shippingCost, setShippingCost] = useState<string>(String(row.shippingCost || ''));
+  const [shippingNote, setShippingNote] = useState<string>(row.shippingNote ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    setShippingCost(String(row.shippingCost || ''));
+    setShippingNote(row.shippingNote ?? '');
+  }, [row]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -177,6 +186,31 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
   }, [onClose]);
 
   const canAct = row.status === 'waiting_verification';
+  const canSetShipping = row.status === 'waiting_shipping' || row.status === 'pending';
+
+  async function saveShipping(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    const costNum = Number(shippingCost || 0);
+    if (!Number.isInteger(costNum) || costNum < 0) {
+      return setError('Masukkan nominal ongkos kirim yang valid (angka bulat).');
+    }
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/admin/transactions/${row.id}/shipping`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ shippingCost: costNum, shippingNote }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? 'Gagal menyimpan ongkos kirim.');
+      onUpdated(data.item);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan ongkos kirim.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function act(action: 'paid' | 'rejected') {
     setError('');
@@ -201,6 +235,8 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
     }
   }
 
+  const previewTotal = row.subtotal + (Number(shippingCost) || 0) + row.uniqueCode;
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={`Verifikasi ${row.invoiceNumber}`}
@@ -214,10 +250,10 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
         </div>
 
         <div className="grid flex-1 gap-0 overflow-y-auto md:grid-cols-2">
-          {/* Kiri — detail pesanan */}
+          {/* Kiri — detail pesanan & pengaturan ongkir */}
           <div className="space-y-5 p-6">
             <div className="rounded-2xl bg-amber-50 p-5">
-              <p className="text-xs font-medium uppercase tracking-wide text-amber-900/70">Nominal yang harus masuk</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-amber-900/70">Nominal tagihan</p>
               <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">{formatRupiah(row.totalAmount)}</p>
               <div className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
                 <div><span className="text-amber-900/70">Kode unik </span><b className="rounded-md bg-amber-200 px-2 py-0.5 text-lg tabular-nums">{padCode(row.uniqueCode)}</b></div>
@@ -225,14 +261,72 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
               </div>
             </div>
 
+            {canSetShipping && (
+              <form onSubmit={saveShipping} className="space-y-3 rounded-2xl border border-purple-200 bg-purple-50/60 p-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-purple-950">
+                    {row.status === 'waiting_shipping' ? 'Hitung Ongkir & Kirim Tagihan' : 'Perbarui Ongkos Kirim'}
+                  </h3>
+                  <p className="text-xs text-purple-900/80">
+                    Isi nominal ongkir dan catatan tagihan untuk pembeli. Setelah dikirim, timer bayar 60 menit dimulai.
+                  </p>
+                </div>
+
+                {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label text-xs" htmlFor="ship-cost">Ongkos Kirim (Rp)</label>
+                    <input
+                      id="ship-cost"
+                      type="number"
+                      min={0}
+                      step={500}
+                      required
+                      placeholder="Contoh: 35000"
+                      value={shippingCost}
+                      onChange={(e) => setShippingCost(e.target.value)}
+                      className="input bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="label text-xs">Estimasi Total Tagihan</label>
+                    <div className="flex h-[42px] items-center rounded-xl border border-black/10 bg-white px-3 text-sm font-semibold tabular-nums">
+                      {formatRupiah(previewTotal)}
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="label text-xs" htmlFor="ship-note">Deskripsi / Catatan Tagihan Ongkir</label>
+                  <input
+                    id="ship-note"
+                    type="text"
+                    maxLength={200}
+                    placeholder="Contoh: JNE Reguler ke Makassar (2-3 hari)"
+                    value={shippingNote}
+                    onChange={(e) => setShippingNote(e.target.value)}
+                    className="input bg-white"
+                  />
+                </div>
+
+                <button type="submit" disabled={busy} className="btn w-full">
+                  {busy ? 'Menyimpan…' : row.status === 'waiting_shipping' ? 'Kirim Tagihan ke Pembeli' : 'Simpan Perubahan Ongkir'}
+                </button>
+              </form>
+            )}
+
             <dl className="grid grid-cols-[110px_1fr] gap-y-2 text-sm">
               <dt className="text-mute">Pembeli</dt><dd>{row.customerName}</dd>
               <dt className="text-mute">Email</dt><dd className="break-all">{row.customerEmail}</dd>
               <dt className="text-mute">WhatsApp</dt>
               <dd><a className="underline" href={`https://wa.me/${row.customerWhatsapp}`} target="_blank" rel="noopener noreferrer">{row.customerWhatsapp}</a></dd>
+              <dt className="text-mute">Tujuan</dt><dd>{row.city ? `${row.city}, ${row.province}` : '—'}</dd>
+              <dt className="text-mute">Alamat</dt><dd className="whitespace-pre-line">{row.shippingAddress || '—'}</dd>
               <dt className="text-mute">Metode</dt><dd>{METHOD_LABEL[row.paymentMethod]}</dd>
               <dt className="text-mute">Dibuat</dt><dd>{formatDateTime(row.createdAt)} WIB</dd>
               <dt className="text-mute">Batas bayar</dt><dd>{formatDateTime(row.expiredAt)} WIB</dd>
+              {row.shippingNote && (<><dt className="text-mute">Ket. Ongkir</dt><dd>{row.shippingNote}</dd></>)}
               {row.rejectionReason && (<><dt className="text-mute">Alasan tolak</dt><dd className="text-red-700">{row.rejectionReason}</dd></>)}
             </dl>
 
@@ -240,6 +334,7 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
               {row.items.map((i, idx) => (
                 <li key={idx} className="flex justify-between gap-3"><span>{i.name} × {i.quantity}</span><span className="tabular-nums">{formatRupiah(i.priceAtPurchase * i.quantity)}</span></li>
               ))}
+              <li className="flex justify-between text-mute"><span>Ongkos kirim</span><span className="tabular-nums">{formatRupiah(row.shippingCost)}</span></li>
               <li className="flex justify-between text-mute"><span>Kode unik</span><span className="tabular-nums">{padCode(row.uniqueCode)}</span></li>
               <li className="flex justify-between font-semibold"><span>Total</span><span className="tabular-nums">{formatRupiah(row.totalAmount)}</span></li>
             </ul>
