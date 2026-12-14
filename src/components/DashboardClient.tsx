@@ -80,17 +80,43 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
   }
 
   const kpis = [
-    { label: 'Total Pendapatan', value: kpi ? formatRupiah(kpi.revenue) : '—', hint: 'Transaksi lunas', tone: 'text-emerald-700' },
-    { label: 'Perlu Verifikasi', value: kpi ? String(kpi.waitingVerification) : '—', hint: 'Bukti bayar masuk', tone: 'text-amber-700' },
-    { label: 'Menunggu Pembayaran', value: kpi ? String(kpi.pending) : '—', hint: 'Belum bayar', tone: 'text-sky-700' },
-    { label: 'Transaksi Hari Ini', value: kpi ? String(kpi.today) : '—', hint: 'Dibuat hari ini (WIB)', tone: 'text-ink' },
+    {
+      label: 'Total Pendapatan',
+      value: kpi ? formatRupiah(kpi.revenue) : '—',
+      hint: `${kpi?.paidOrders ?? 0} transaksi lunas`,
+      tone: 'text-emerald-700',
+    },
+    {
+      label: 'Masuk Keranjang',
+      value: kpi ? String(kpi.cartEvents ?? 0) : '—',
+      hint: 'Klik tambah keranjang',
+      tone: 'text-purple-700',
+    },
+    {
+      label: 'Perlu Verifikasi',
+      value: kpi ? String(kpi.waitingVerification) : '—',
+      hint: 'Bukti bayar masuk',
+      tone: 'text-amber-700',
+    },
+    {
+      label: 'Menunggu Pembayaran',
+      value: kpi ? String(kpi.pending) : '—',
+      hint: 'Belum bayar',
+      tone: 'text-sky-700',
+    },
+    {
+      label: 'Transaksi Hari Ini',
+      value: kpi ? String(kpi.today) : '—',
+      hint: 'Dibuat hari ini (WIB)',
+      tone: 'text-ink',
+    },
   ];
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-5 py-8">
       <h1 className="text-2xl font-semibold tracking-tight">Dashboard Transaksi</h1>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Ringkasan">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5" aria-label="Ringkasan">
         {kpis.map((k) => (
           <div key={k.label} className="card p-5">
             <p className="text-sm text-mute">{k.label}</p>
@@ -293,7 +319,6 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
 
   const previewTotal = row.subtotal + (Number(shippingCost) || 0) + row.uniqueCode;
 
-  // Link WhatsApp otomatis berisi resi & tautan halaman invoice/tracking
   const invoiceLink = typeof window !== 'undefined' ? `${window.location.origin}/payment/${row.invoiceNumber}` : '';
   const waTrackingText = encodeURIComponent(
     `Halo Kak ${row.customerName}, pesanan SÍENA Perfume (${row.invoiceNumber}) sudah kami kirim!\n\n` +
