@@ -29,7 +29,7 @@ function StatusBanner({ tone, title, children }: { tone: 'amber' | 'green' | 're
 }
 
 export default async function PaymentPage({ params }: { params: { invoice: string } }) {
-  await releaseExpiredTransactions(); // cek & lepaskan transaksi pending yang kedaluwarsa
+  await releaseExpiredTransactions();
 
   const trx = await prisma.transaction.findUnique({
     where: { invoiceNumber: params.invoice },
@@ -45,7 +45,6 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
   const head = totalStr.slice(0, -3);
   const tail = totalStr.slice(-3);
   const code = padCode(trx.uniqueCode);
-
   const isCancelledByUser = trx.rejectionReason === 'Dibatalkan oleh pembeli';
 
   return (
@@ -56,6 +55,15 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
         <h1 className="mt-1 text-xl font-semibold tracking-tight">{trx.invoiceNumber}</h1>
         <p className="mt-1 text-sm text-mute">Atas nama {trx.customerName} · {METHOD_LABEL[method]}</p>
       </div>
+
+      {status === 'waiting_shipping' && (
+        <>
+          <StatusBanner tone="amber" title="Menunggu Perhitungan Ongkos Kirim 📦">
+            Pesanan Anda untuk pengiriman ke <b>{trx.city}, {trx.province}</b> sudah kami terima. Admin sedang menghitung ongkos kirim terbaik ke alamat Anda dan akan segera mengirimkan total tagihan resmi lewat WhatsApp & halaman ini.
+          </StatusBanner>
+          <CancelOrderButton invoice={trx.invoiceNumber} />
+        </>
+      )}
 
       {status === 'paid' && (
         <StatusBanner tone="green" title="Pembayaran diterima — Lunas ✅">
@@ -74,10 +82,7 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
         </StatusBanner>
       )}
       {status === 'expired' && (
-        <StatusBanner
-          tone="gray"
-          title={isCancelledByUser ? 'Pesanan dibatalkan' : 'Waktu pembayaran habis'}
-        >
+        <StatusBanner tone="gray" title={isCancelledByUser ? 'Pesanan dibatalkan' : 'Waktu pembayaran habis'}>
           {isCancelledByUser
             ? 'Pesanan ini telah Anda batalkan dan stok produk sudah dikembalikan.'
             : 'Pesanan ini kedaluwarsa dan stok telah dikembalikan.'}{' '}
@@ -104,6 +109,11 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
               <p className="mt-2 text-sm text-mute">
                 Termasuk kode unik <b className="text-ink">{code}</b>. Transfer <b className="text-ink">tepat sesuai nominal</b> ini.
               </p>
+              {trx.shippingNote && (
+                <p className="mx-auto mt-3 max-w-md rounded-xl bg-black/[.04] px-4 py-2.5 text-xs text-ink">
+                  <b>Catatan Tagihan / Pengiriman:</b> {trx.shippingNote}
+                </p>
+              )}
               <div className="mt-4"><CopyButton value={String(trx.totalAmount)} label="Salin Nominal" /></div>
             </div>
           </section>
@@ -151,17 +161,33 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
       )}
 
       <section className="card p-6">
-        <h2 className="text-lg font-semibold tracking-tight">Rincian pesanan</h2>
-        <ul className="mt-3 space-y-2 text-sm">
+        <h2 className="text-lg font-semibold tracking-tight">Rincian pesanan & pengiriman</h2>
+        {trx.shippingAddress && (
+          <div className="mt-3 rounded-2xl bg-black/[.03] p-4 text-sm">
+            <p className="font-medium">{trx.customerName} ({trx.customerWhatsapp})</p>
+            <p className="mt-1 text-mute">{trx.shippingAddress}, {trx.city}, {trx.province}</p>
+            {trx.shippingNote && <p className="mt-1.5 text-xs font-medium text-ink">Keterangan: {trx.shippingNote}</p>}
+          </div>
+        )}
+        <ul className="mt-4 space-y-2 text-sm">
           {trx.items.map((i) => (
             <li key={i.id} className="flex justify-between gap-3">
               <span>{i.product.name} × {i.quantity}</span>
               <span className="tabular-nums">{formatRupiah(i.priceAtPurchase * i.quantity)}</span>
             </li>
           ))}
+          <li className="flex justify-between text-mute">
+            <span>Ongkos kirim</span>
+            <span className="tabular-nums">
+              {status === 'waiting_shipping' ? 'Menunggu perhitungan' : trx.shippingCost === 0 ? 'Gratis' : formatRupiah(trx.shippingCost)}
+            </span>
+          </li>
           <li className="flex justify-between text-mute"><span>Kode unik</span><span className="tabular-nums">{code}</span></li>
           <li className="flex justify-between border-t border-black/10 pt-3 text-base font-semibold">
-            <span>Total</span><span className="tabular-nums">{formatRupiah(trx.totalAmount)}</span>
+            <span>Total</span>
+            <span className="tabular-nums">
+              {status === 'waiting_shipping' ? `${formatRupiah(trx.totalAmount)} + Ongkir` : formatRupiah(trx.totalAmount)}
+            </span>
           </li>
         </ul>
       </section>
