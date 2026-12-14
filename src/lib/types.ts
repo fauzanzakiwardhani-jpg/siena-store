@@ -32,6 +32,8 @@ export interface Kpi {
   waitingVerification: number;
   pending: number;
   today: number;
+  cartEvents?: number;
+  paidOrders?: number;
 }
 
 export interface CatalogProduct {
