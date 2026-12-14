@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { releaseExpiredTransactions } from '@/lib/transactions';
 import { formatDateTime, formatRupiah, padCode } from '@/lib/format';
+import { generateDynamicQrisDataUrl } from '@/lib/qris';
 import {
   METHOD_LABEL,
   SHIPPING_STATUS_LABEL,
@@ -55,6 +56,13 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
   const method = trx.paymentMethod as PaymentMethod;
   const shipStatus = (trx.shippingStatus || 'unshipped') as ShippingStatus;
 
+  // Generate QRIS dinamis dengan nominal otomatis jika qrisPayload tersedia
+  const dynamicQrisUrl =
+    status === 'pending' && method === 'qris'
+      ? await generateDynamicQrisDataUrl(setting?.qrisPayload, trx.totalAmount)
+      : null;
+  const activeQrisImg = dynamicQrisUrl || setting?.qrisImageUrl || null;
+
   const totalStr = new Intl.NumberFormat('id-ID').format(trx.totalAmount);
   const head = totalStr.slice(0, -3);
   const tail = totalStr.slice(-3);
@@ -88,7 +96,6 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
             Terima kasih! Pembayaran Anda telah dikonfirmasi. Pantau status pengemasan dan nomor resi pengiriman Anda secara transparan di bawah ini.
           </StatusBanner>
 
-          {/* Kartu Transparansi Resi & Tracking Pengiriman */}
           <section className="card space-y-5 p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -104,7 +111,6 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
               )}
             </div>
 
-            {/* Stepper Progress */}
             <div className="grid grid-cols-3 gap-2">
               {TRACK_STEPS.map((step, idx) => {
                 const done = idx <= currentStepIdx;
@@ -204,13 +210,24 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
           <section className="card p-6">
             {method === 'qris' ? (
               <>
-                <h2 className="text-lg font-semibold tracking-tight">Bayar dengan QRIS</h2>
-                <p className="mt-1 text-sm text-mute">Scan dengan aplikasi bank / e-wallet apa pun, lalu masukkan nominal di atas secara manual.</p>
-                {setting?.qrisImageUrl ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-semibold tracking-tight">Bayar dengan QRIS</h2>
+                  {dynamicQrisUrl && (
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-800">
+                      Nominal Otomatis Terisi ✓
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-sm text-mute">
+                  {dynamicQrisUrl
+                    ? `Scan dengan aplikasi bank / e-wallet apa pun — nominal ${formatRupiah(trx.totalAmount)} akan muncul otomatis.`
+                    : 'Scan dengan aplikasi bank / e-wallet apa pun, lalu masukkan nominal di atas secara manual.'}
+                </p>
+                {activeQrisImg ? (
                   <div className="mt-4 text-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={setting.qrisImageUrl} alt="QRIS toko" className="mx-auto max-h-[520px] w-full max-w-sm rounded-2xl border border-black/10 object-contain" />
-                    <a href={setting.qrisImageUrl} download="qris-siena" className="btn-ghost mt-4">Download Gambar QRIS</a>
+                    <img src={activeQrisImg} alt="QRIS toko" className="mx-auto max-h-[520px] w-full max-w-sm rounded-2xl border border-black/10 object-contain" />
+                    <a href={activeQrisImg} download={`qris-${trx.invoiceNumber}.png`} className="btn-ghost mt-4">Download Gambar QRIS</a>
                   </div>
                 ) : (
                   <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">QRIS belum tersedia. Silakan hubungi penjual.</p>
