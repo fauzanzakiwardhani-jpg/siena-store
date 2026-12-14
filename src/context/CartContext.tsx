@@ -19,7 +19,6 @@ export type AddResult = 'added' | 'max' | 'soldout';
 
 interface CartContextValue {
   items: CartItem[];
-  /** false sampai keranjang selesai dibaca dari localStorage (hindari flash "keranjang kosong"). */
   ready: boolean;
   addToCart: (product: CatalogProduct, qty?: number) => AddResult;
   updateQuantity: (productId: number, qty: number) => void;
@@ -37,7 +36,6 @@ export function useCart(): CartContextValue {
   return ctx;
 }
 
-/** Batas jumlah per produk: sisa stok, maksimal MAX_QTY_PER_ITEM (sama dengan validasi server). */
 export const maxQty = (stock: number) => Math.max(0, Math.min(stock, MAX_QTY_PER_ITEM));
 
 function parseStored(raw: string | null): CartItem[] {
@@ -61,7 +59,6 @@ function parseStored(raw: string | null): CartItem[] {
   }
 }
 
-/** Samakan snapshot keranjang dengan katalog terbaru dari server (harga, stok, produk yang sudah dihapus). */
 function reconcile(items: CartItem[], catalog: CatalogProduct[]): CartItem[] {
   const byId = new Map<number, CatalogProduct>(catalog.map((p) => [p.id, p] as const));
   const out: CartItem[] = [];
@@ -79,14 +76,13 @@ function reconcile(items: CartItem[], catalog: CatalogProduct[]): CartItem[] {
 export function CartProvider({ catalog, children }: { catalog: CatalogProduct[]; children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [ready, setReady] = useState(false);
-  const itemsRef = useRef<CartItem[]>([]); // sumber kebenaran sinkron → aman untuk klik beruntun
+  const itemsRef = useRef<CartItem[]>([]);
 
   const commit = useCallback((next: CartItem[]) => {
     itemsRef.current = next;
     setItems(next);
   }, []);
 
-  // Muat dari localStorage lalu sinkronkan dengan katalog
   useEffect(() => {
     let raw: string | null = null;
     try {
@@ -99,14 +95,12 @@ export function CartProvider({ catalog, children }: { catalog: CatalogProduct[];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Katalog berubah (stok/harga diperbarui server) → sinkronkan lagi
   useEffect(() => {
     if (!ready) return;
     const next = reconcile(itemsRef.current, catalog);
     if (next !== itemsRef.current) commit(next);
   }, [catalog, ready, commit]);
 
-  // Simpan ke localStorage
   useEffect(() => {
     if (!ready) return;
     try {
@@ -122,7 +116,8 @@ export function CartProvider({ catalog, children }: { catalog: CatalogProduct[];
       if (limit === 0) return 'soldout';
       const current = itemsRef.current;
       const existing = current.find((i) => i.productId === product.id);
-      const want = (existing?.quantity ?? 0) + Math.max(1, Math.floor(qty));
+      const addedQty = Math.max(1, Math.floor(qty));
+      const want = (existing?.quantity ?? 0) + addedQty;
       const next = Math.min(want, limit);
       if (existing && next === existing.quantity) return 'max';
 
@@ -131,6 +126,15 @@ export function CartProvider({ catalog, children }: { catalog: CatalogProduct[];
         imageUrl: product.imageUrl, stock: product.stock, quantity: next,
       };
       commit(existing ? current.map((i) => (i.productId === product.id ? item : i)) : [...current, item]);
+
+      // Catat statistik Add-to-Cart di background tanpa memblokir interaksi pengguna
+      fetch('/api/analytics/cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId: product.id, quantity: addedQty }),
+        keepalive: true,
+      }).catch(() => {});
+
       return next < want ? 'max' : 'added';
     },
     [commit]
@@ -142,7 +146,7 @@ export function CartProvider({ catalog, children }: { catalog: CatalogProduct[];
       const it = current.find((i) => i.productId === productId);
       if (!it) return;
       const q = Math.floor(qty);
-      if (!(q > 0)) return commit(current.filter((i) => i.productId !== productId)); // qty <= 0 → hapus
+      if (!(q > 0)) return commit(current.filter((i) => i.productId !== productId));
       const next = Math.min(q, maxQty(it.stock));
       commit(current.map((i) => (i.productId === productId ? { ...i, quantity: next } : i)));
     },
