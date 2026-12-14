@@ -28,9 +28,14 @@ export async function POST(req: Request) {
     const bankName = cleanText(form.get('bankName'), 50);
     const accountNumber = cleanText(form.get('accountNumber'), 30);
     const accountHolder = cleanText(form.get('accountHolder'), 80);
+    const qrisPayloadRaw = cleanText(form.get('qrisPayload'), 1000);
+
     if (bankName.length < 2) return jsonError('Nama bank wajib diisi.');
     if (!/^[0-9][0-9 \-]{3,28}[0-9]$/.test(accountNumber)) return jsonError('Nomor rekening tidak valid (hanya angka).');
     if (accountHolder.length < 2) return jsonError('Nama pemilik rekening wajib diisi.');
+    if (qrisPayloadRaw && !qrisPayloadRaw.startsWith('000201')) {
+      return jsonError('String QRIS tidak valid (harus diawali kode 000201).');
+    }
 
     const existing = await prisma.paymentSetting.findUnique({ where: { id: 1 } });
     let qrisImageUrl = existing?.qrisImageUrl ?? null;
@@ -43,10 +48,12 @@ export async function POST(req: Request) {
       qrisImageUrl = newUrl;
     }
 
+    const qrisPayload = qrisPayloadRaw || null;
+
     const setting = await prisma.paymentSetting.upsert({
       where: { id: 1 },
-      update: { bankName, accountNumber, accountHolder, qrisImageUrl },
-      create: { id: 1, bankName, accountNumber, accountHolder, qrisImageUrl },
+      update: { bankName, accountNumber, accountHolder, qrisImageUrl, qrisPayload },
+      create: { id: 1, bankName, accountNumber, accountHolder, qrisImageUrl, qrisPayload },
     });
     if (oldToDelete && oldToDelete !== qrisImageUrl) await deleteUpload(oldToDelete);
 
