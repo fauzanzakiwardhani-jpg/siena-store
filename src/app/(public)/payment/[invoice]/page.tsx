@@ -4,14 +4,21 @@ import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { releaseExpiredTransactions } from '@/lib/transactions';
 import { formatDateTime, formatRupiah, padCode } from '@/lib/format';
-import { METHOD_LABEL, type PaymentMethod, type TxStatus } from '@/lib/constants';
+import {
+  METHOD_LABEL,
+  SHIPPING_STATUS_LABEL,
+  getCourierTrackingUrl,
+  type PaymentMethod,
+  type ShippingStatus,
+  type TxStatus,
+} from '@/lib/constants';
 import Countdown from '@/components/Countdown';
 import CopyButton from '@/components/CopyButton';
 import ConfirmForm from '@/components/ConfirmForm';
 import CancelOrderButton from '@/components/CancelOrderButton';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Pembayaran', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Pembayaran & Lacak Pesanan', robots: { index: false, follow: false } };
 
 function StatusBanner({ tone, title, children }: { tone: 'amber' | 'green' | 'red' | 'gray'; title: string; children: React.ReactNode }) {
   const map = {
@@ -28,6 +35,12 @@ function StatusBanner({ tone, title, children }: { tone: 'amber' | 'green' | 're
   );
 }
 
+const TRACK_STEPS: { key: ShippingStatus; label: string }[] = [
+  { key: 'packed', label: 'Sedang Dikemas' },
+  { key: 'shipped', label: 'Dalam Pengiriman' },
+  { key: 'delivered', label: 'Paket Diterima' },
+];
+
 export default async function PaymentPage({ params }: { params: { invoice: string } }) {
   await releaseExpiredTransactions();
 
@@ -40,12 +53,16 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
   const setting = await prisma.paymentSetting.findUnique({ where: { id: 1 } });
   const status = trx.status as TxStatus;
   const method = trx.paymentMethod as PaymentMethod;
+  const shipStatus = (trx.shippingStatus || 'unshipped') as ShippingStatus;
 
   const totalStr = new Intl.NumberFormat('id-ID').format(trx.totalAmount);
   const head = totalStr.slice(0, -3);
   const tail = totalStr.slice(-3);
   const code = padCode(trx.uniqueCode);
   const isCancelledByUser = trx.rejectionReason === 'Dibatalkan oleh pembeli';
+
+  const currentStepIdx =
+    shipStatus === 'delivered' ? 2 : shipStatus === 'shipped' ? 1 : shipStatus === 'packed' ? 0 : -1;
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 px-5 py-10 sm:px-8">
@@ -66,10 +83,76 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
       )}
 
       {status === 'paid' && (
-        <StatusBanner tone="green" title="Pembayaran diterima — Lunas ✅">
-          Terima kasih! Pesanan Anda sedang kami proses. E-receipt sudah dikirim ke WhatsApp dan email Anda.
-        </StatusBanner>
+        <>
+          <StatusBanner tone="green" title="Pembayaran diterima — Lunas ✅">
+            Terima kasih! Pembayaran Anda telah dikonfirmasi. Pantau status pengemasan dan nomor resi pengiriman Anda secara transparan di bawah ini.
+          </StatusBanner>
+
+          {/* Kartu Transparansi Resi & Tracking Pengiriman */}
+          <section className="card space-y-5 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs uppercase tracking-wider text-mute">Status Pengiriman</p>
+                <h2 className="mt-0.5 text-lg font-semibold tracking-tight">
+                  {SHIPPING_STATUS_LABEL[shipStatus] ?? 'Menunggu Pengemasan'}
+                </h2>
+              </div>
+              {trx.courier && (
+                <span className="rounded-full bg-ink px-3 py-1 text-xs font-medium text-white">
+                  {trx.courier}
+                </span>
+              )}
+            </div>
+
+            {/* Stepper Progress */}
+            <div className="grid grid-cols-3 gap-2">
+              {TRACK_STEPS.map((step, idx) => {
+                const done = idx <= currentStepIdx;
+                return (
+                  <div
+                    key={step.key}
+                    className={`rounded-2xl border p-3 text-center text-xs transition ${
+                      done
+                        ? 'border-emerald-300 bg-emerald-50 font-semibold text-emerald-950'
+                        : 'border-black/10 bg-black/[.02] text-mute'
+                    }`}
+                  >
+                    <span className="block text-[10px] opacity-70">0{idx + 1}</span>
+                    <span className="mt-0.5 block">{step.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {trx.trackingNumber ? (
+              <div className="rounded-2xl border border-black/10 bg-black/[.03] p-4">
+                <p className="text-xs text-mute">Nomor Resi ({trx.courier})</p>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+                  <span className="font-mono text-xl font-semibold tracking-wide text-ink">
+                    {trx.trackingNumber}
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    <CopyButton value={trx.trackingNumber} label="Salin Resi" />
+                    <a
+                      href={getCourierTrackingUrl(trx.courier, trx.trackingNumber)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn !py-2 text-xs"
+                    >
+                      Lacak Paket ↗
+                    </a>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="rounded-2xl bg-black/[.03] px-4 py-3 text-sm text-mute">
+                Nomor resi akan segera muncul di sini setelah paket diserahkan ke pihak ekspedisi.
+              </p>
+            )}
+          </section>
+        </>
       )}
+
       {status === 'waiting_verification' && (
         <StatusBanner tone="amber" title="Menunggu verifikasi">
           Bukti pembayaran Anda sudah kami terima dan sedang diperiksa. Kami akan mengabari lewat WhatsApp dan email setelah selesai.
