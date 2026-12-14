@@ -67,5 +67,16 @@ model PaymentSetting {
   accountNumber String
   accountHolder String
   qrisImageUrl  String?
+  qrisPayload   String?
   updatedAt     DateTime @updatedAt
+}
+
+model CartEvent {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([productId])
 }
