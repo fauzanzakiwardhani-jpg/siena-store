@@ -1,7 +1,9 @@
+import path from 'path';
 import { MAX_UPLOAD_BYTES } from './constants';
 import { HttpError } from './http';
 
 export type UploadKind = 'proofs' | 'qris';
+export const UPLOAD_ROOT = path.join(process.cwd(), 'public', 'uploads');
 
 type ImgType = 'jpg' | 'png' | 'webp';
 
