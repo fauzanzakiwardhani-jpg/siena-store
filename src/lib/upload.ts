@@ -1,13 +1,15 @@
-import { randomUUID } from 'crypto';
-import fs from 'fs/promises';
-import path from 'path';
 import { MAX_UPLOAD_BYTES } from './constants';
 import { HttpError } from './http';
 
 export type UploadKind = 'proofs' | 'qris';
-export const UPLOAD_ROOT = path.join(process.cwd(), 'public', 'uploads');
 
 type ImgType = 'jpg' | 'png' | 'webp';
+
+const MIME_MAP: Record<ImgType, string> = {
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
 
 function detectType(buf: Buffer): ImgType | null {
   if (buf.length < 12) return null;
@@ -20,10 +22,10 @@ function detectType(buf: Buffer): ImgType | null {
 const EXT_TO_TYPE: Record<string, ImgType> = { jpg: 'jpg', jpeg: 'jpg', png: 'png', webp: 'webp' };
 
 /**
- * Validasi (ekstensi + magic bytes + ukuran ≤ 2MB) lalu simpan dengan nama UUID acak.
- * Return URL publik, mis. /uploads/proofs/<uuid>.jpg
+ * Validasi (ekstensi + magic bytes + ukuran <= 2MB) lalu kembalikan Data URL Base64.
+ * Kompatibel 100% dengan Vercel Serverless (read-only filesystem) dan tidak hilang saat redeploy.
  */
-export async function saveImage(file: File, kind: UploadKind): Promise<string> {
+export async function saveImage(file: File, _kind: UploadKind): Promise<string> {
   if (!file || file.size === 0) throw new HttpError(400, 'File gambar wajib diunggah.');
   if (file.size > MAX_UPLOAD_BYTES) throw new HttpError(400, 'Ukuran file maksimal 2MB.');
 
@@ -36,21 +38,11 @@ export async function saveImage(file: File, kind: UploadKind): Promise<string> {
   const real = detectType(buf);
   if (!real || real !== declared) throw new HttpError(400, 'Isi file bukan gambar JPG, PNG, atau WEBP yang valid.');
 
-  const dir = path.join(UPLOAD_ROOT, kind);
-  await fs.mkdir(dir, { recursive: true });
-  const name = `${randomUUID()}.${real}`;
-  await fs.writeFile(path.join(dir, name), buf);
-  return `/uploads/${kind}/${name}`;
+  const mime = MIME_MAP[real];
+  return `data:${mime};base64,${buf.toString('base64')}`;
 }
 
-/** Hapus file upload (aman terhadap path traversal; file default-* tidak pernah dihapus). */
-export async function deleteUpload(url: string | null | undefined): Promise<void> {
-  if (!url) return;
-  const m = /^\/uploads\/(proofs|qris)\/([A-Za-z0-9._-]+)$/.exec(url);
-  if (!m || m[2].startsWith('default-')) return;
-  try {
-    await fs.unlink(path.join(UPLOAD_ROOT, m[1], m[2]));
-  } catch {
-    /* sudah tidak ada */
-  }
+/** No-op karena gambar disimpan langsung di database sebagai Data URL. */
+export async function deleteUpload(_url: string | null | undefined): Promise<void> {
+  return;
 }
