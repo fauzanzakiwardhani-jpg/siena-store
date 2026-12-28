@@ -11,13 +11,13 @@ interface Notif { id: number; invoiceNumber: string; customerName: string; total
 
 const NAV = [
   { href: '/admin/dashboard', label: 'Dashboard', Icon: LayoutDashboard },
-  { href: '/admin/transactions', label: 'Transaksi', Icon: Receipt, badge: true },
+  { href: '/admin/transactions', label: 'Pesanan', Icon: Receipt, badge: true },
   { href: '/admin/products', label: 'Produk', Icon: Package },
   { href: '/admin/settings', label: 'Pengaturan', Icon: Settings },
 ] as const;
 
 const TITLES: Record<string, string> = {
-  '/admin/dashboard': 'Dashboard', '/admin/transactions': 'Transaksi', '/admin/products': 'Produk', '/admin/settings': 'Pengaturan',
+  '/admin/dashboard': 'Dashboard', '/admin/transactions': 'Pesanan', '/admin/products': 'Produk', '/admin/settings': 'Pengaturan',
 };
 const SEEN_KEY = 'siena-admin-seen-order';
 const SIDEBAR_KEY = 'siena-admin-sidebar';
@@ -32,10 +32,30 @@ function ago(iso: string): string {
   return `${Math.floor(s / 86400)} hari lalu`;
 }
 
+let audio: AudioContext | null = null;
+function audioContext(): AudioContext {
+  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  audio ??= new Ctx();
+  if (audio.state === 'suspended') void audio.resume();
+  return audio;
+}
+
+async function browserNotify(n: Notif, title: string) {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification(title, {
+      body: `${n.customerName} · ${formatRupiah(n.totalAmount)} (${n.invoiceNumber})`,
+      icon: '/logo.png',
+      tag: `${n.invoiceNumber}-${n.status}`,
+      data: { url: `/admin/transactions?invoice=${encodeURIComponent(n.invoiceNumber)}` },
+    });
+  } catch { /* browser tidak mendukung — toast di halaman tetap muncul */ }
+}
+
 function beep() {
   try {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
+    const ctx = audioContext();
     const o = ctx.createOscillator(); const g = ctx.createGain();
     o.type = 'sine'; o.frequency.value = 880; g.gain.setValueAtTime(0.0001, ctx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
@@ -55,6 +75,8 @@ export default function AdminShell({ email, children }: { email: string; childre
   const [action, setAction] = useState(0);
   const [lastSeen, setLastSeen] = useState(0);
   const [toast, setToast] = useState<Notif | null>(null);
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('unsupported');
+  const knownPaid = useRef(new Set<number>()); // pesanan "Perlu Verifikasi" yang sudah diberitahukan
   const knownMax = useRef<number | null>(null);
   const bellRef = useRef<HTMLDivElement>(null);
 
@@ -85,6 +107,16 @@ export default function AdminShell({ email, children }: { email: string; childre
     return () => document.removeEventListener('mousedown', onDown);
   }, []);
 
+  useEffect(() => {
+    if ('Notification' in window && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').then(() => setPermission(Notification.permission)).catch(() => {});
+    }
+    // Browser hanya mengizinkan bunyi setelah ada interaksi pertama
+    const unlock = () => { try { audioContext(); } catch { /* abaikan */ } };
+    document.addEventListener('pointerdown', unlock, { once: true });
+    return () => document.removeEventListener('pointerdown', unlock);
+  }, []);
+
   const poll = useCallback(async () => {
     try {
       const res = await fetch('/api/admin/notifications', { cache: 'no-store' });
@@ -93,7 +125,10 @@ export default function AdminShell({ email, children }: { email: string; childre
       const data = (await res.json()) as { items: Notif[]; actionCount: number };
       setItems(data.items);
       setAction(data.actionCount);
-      const max = data.items[0]?.id ?? 0;
+      // Daftar diurutkan menurut perubahan terakhir, jadi ID terbesar belum tentu di urutan pertama
+      const max = data.items.reduce((m, i) => Math.max(m, i.id), 0);
+      const claimed = data.items.filter((i) => i.status === 'waiting_verification' && !knownPaid.current.has(i.id));
+      claimed.forEach((i) => knownPaid.current.add(i.id));
       if (knownMax.current === null) {
         // Pembukaan pertama: tandai semua yang sudah ada sebagai "sudah dilihat" bila belum pernah membuka dashboard
         knownMax.current = max;
@@ -102,10 +137,12 @@ export default function AdminShell({ email, children }: { email: string; childre
         else setLastSeen(stored);
         return;
       }
-      if (max > knownMax.current) {
-        const fresh = data.items.filter((i) => i.id > (knownMax.current as number));
-        knownMax.current = max;
-        setToast(fresh[0]); beep();
+      const fresh = data.items.filter((i) => i.id > (knownMax.current as number));
+      knownMax.current = Math.max(knownMax.current, max);
+      const alerts = [...fresh, ...claimed.filter((c) => !fresh.some((f) => f.id === c.id))];
+      if (alerts.length) {
+        setToast(alerts[0]); beep();
+        alerts.forEach((n) => void browserNotify(n, n.status === 'waiting_verification' ? 'Pembeli sudah bayar' : 'Pesanan baru masuk'));
       }
     } catch { /* jaringan putus sesaat — coba lagi di polling berikutnya */ }
   }, []);
@@ -132,7 +169,7 @@ export default function AdminShell({ email, children }: { email: string; childre
   }
 
   function markRead() {
-    const max = items[0]?.id ?? 0;
+    const max = items.reduce((m, i) => Math.max(m, i.id), 0);
     localStorage.setItem(SEEN_KEY, String(max)); setLastSeen(max);
   }
   function openNotif(n: Notif) {
@@ -236,6 +273,13 @@ export default function AdminShell({ email, children }: { email: string; childre
                     <p className="text-sm font-semibold">Pesanan masuk</p>
                     {unread > 0 && <button type="button" onClick={markRead} className="text-xs font-medium text-indigo-600 hover:underline">Tandai sudah dibaca</button>}
                   </div>
+                  {permission === 'default' && (
+                    <button type="button" onClick={async () => setPermission(await Notification.requestPermission())}
+                      className="block w-full border-t border-black/[.06] bg-indigo-50 px-4 py-2.5 text-left text-xs font-medium text-indigo-700 hover:bg-indigo-100">
+                      Aktifkan notifikasi di perangkat ini
+                    </button>
+                  )}
+                  {permission === 'denied' && <p className="border-t border-black/[.06] px-4 py-2.5 text-xs text-[#6e6e73]">Notifikasi diblokir. Izinkan lewat pengaturan situs di browser.</p>}
                   <ul className="max-h-[60vh] divide-y divide-black/[.05] overflow-y-auto border-t border-black/[.06]">
                     {items.length === 0 && <li className="px-4 py-8 text-center text-sm text-[#6e6e73]">Belum ada pesanan masuk.</li>}
                     {items.map((n) => (
@@ -251,7 +295,7 @@ export default function AdminShell({ email, children }: { email: string; childre
                       </li>
                     ))}
                   </ul>
-                  <Link href="/admin/transactions" className="block border-t border-black/[.06] px-4 py-3 text-center text-sm font-medium text-indigo-600 hover:bg-black/[.03]">Lihat semua transaksi</Link>
+                  <Link href="/admin/transactions" className="block border-t border-black/[.06] px-4 py-3 text-center text-sm font-medium text-indigo-600 hover:bg-black/[.03]">Lihat semua pesanan</Link>
                 </div>
               )}
             </div>
@@ -267,7 +311,7 @@ export default function AdminShell({ email, children }: { email: string; childre
           <button type="button" onClick={() => openNotif(toast)} className="pressable flex w-full items-start gap-3 rounded-2xl border border-black/[.08] bg-white p-4 text-left shadow-[0_24px_60px_-20px_rgba(0,0,0,.4)]">
             <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-indigo-500 text-white"><Bell size={18} /></span>
             <span className="min-w-0">
-              <span className="block text-sm font-semibold">Pesanan baru masuk</span>
+              <span className="block text-sm font-semibold">{toast.status === 'waiting_verification' ? 'Pembeli sudah bayar' : 'Pesanan baru masuk'}</span>
               <span className="block truncate text-sm">{toast.customerName} · {formatRupiah(toast.totalAmount)}</span>
               <span className="block text-xs text-[#6e6e73]">{toast.invoiceNumber} — ketuk untuk membuka</span>
             </span>

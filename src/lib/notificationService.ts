@@ -2,6 +2,9 @@ import nodemailer from 'nodemailer';
 import { formatRupiah, formatDateTime, padCode } from './format';
 import { METHOD_LABEL, type PaymentMethod } from './constants';
 
+/** Penerima email notifikasi pesanan. Bisa diganti lewat env ADMIN_NOTIFY_EMAIL. */
+const DEFAULT_ADMIN_EMAIL = 'sienaperfume@gmail.com';
+
 /* ──────────────────────────────────────────────────────────
  * Data minimal yang dibutuhkan template notifikasi
  * ────────────────────────────────────────────────────────── */
@@ -14,8 +17,12 @@ export interface NotifyTx {
   uniqueCode: number;
   totalAmount: number;
   paymentMethod: string;
-  senderName?: string | null;
   rejectionReason?: string | null;
+  status: string;
+  shippingCost: number;
+  province: string;
+  city: string;
+  shippingAddress: string;
   expiredAt: Date | string;
   items: { name: string; quantity: number; priceAtPurchase: number }[];
 }
@@ -88,14 +95,15 @@ let transporter: nodemailer.Transporter | null = null;
 
 function getTransporter() {
   if (transporter) return transporter;
-  const host = process.env.SMTP_HOST;
-  const user = process.env.SMTP_USER;
-  if (!host || !user) return null;
+  // Cukup isi SMTP_PASS (sandi aplikasi Gmail); sisanya sudah punya nilai bawaan.
+  const pass = process.env.SMTP_PASS;
+  if (!pass) return null;
+  const port = Number(process.env.SMTP_PORT || 465);
   transporter = nodemailer.createTransport({
-    host,
-    port: Number(process.env.SMTP_PORT ?? 587),
-    secure: String(process.env.SMTP_SECURE ?? 'false') === 'true',
-    auth: { user, pass: process.env.SMTP_PASS ?? '' },
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port,
+    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : port === 465,
+    auth: { user: process.env.SMTP_USER || DEFAULT_ADMIN_EMAIL, pass },
     connectionTimeout: 8000,
     greetingTimeout: 8000,
     socketTimeout: 12000,
@@ -111,7 +119,7 @@ export async function sendEmail(to: string, subject: string, html: string, text:
   }
   try {
     await t.sendMail({
-      from: process.env.EMAIL_FROM ?? process.env.SMTP_USER,
+      from: process.env.EMAIL_FROM || process.env.SMTP_USER || DEFAULT_ADMIN_EMAIL,
       to,
       subject,
       html,
@@ -150,6 +158,7 @@ function itemsTable(tx: NotifyTx) {
     .join('');
   return `<table role="presentation" width="100%" style="font-size:14px;border-collapse:collapse">
 ${rows}
+${tx.shippingCost > 0 ? `<tr><td style="padding:6px 0">Ongkos kirim</td><td align="right" style="padding:6px 0">${formatRupiah(tx.shippingCost)}</td></tr>` : ''}
 <tr><td style="padding:6px 0;color:#6e6e73">Kode unik</td><td align="right" style="padding:6px 0;color:#6e6e73">${padCode(tx.uniqueCode)}</td></tr>
 <tr><td style="padding:10px 0;border-top:1px solid #eee;font-weight:600">Total bayar</td><td align="right" style="padding:10px 0;border-top:1px solid #eee;font-weight:700;font-size:16px">${formatRupiah(tx.totalAmount)}</td></tr>
 </table>`;
@@ -167,10 +176,31 @@ async function safeAll(jobs: Promise<unknown>[]) {
  * ────────────────────────────────────────────────────────── */
 export async function notifyCheckoutCreated(tx: NotifyTx): Promise<void> {
   const link = `${appUrl()}/payment/${tx.invoiceNumber}`;
+
+  // Luar Jawa: ongkir belum dihitung, jadi pembeli belum boleh diminta transfer
+  if (tx.status === 'waiting_shipping') {
+    const msg =
+      `Halo *${tx.customerName}*, pesanan Anda di *SÍENA Perfume* sudah kami terima 🤍\n\n` +
+      `Invoice: *${tx.invoiceNumber}*\n${itemsText(tx)}\n\n` +
+      `Ongkos kirim sedang kami hitung. *Mohon jangan transfer dulu*, total tagihan akan kami kirim menyusul.\n${link}`;
+    const body = emailLayout(
+      'Pesanan diterima, ongkir sedang dihitung',
+      `<p style="margin:0;font-size:14px;line-height:1.6">Halo <b>${esc(tx.customerName)}</b>, pesanan <b>${esc(tx.invoiceNumber)}</b> sudah kami terima. <b>Mohon jangan transfer dulu</b>, total tagihan beserta ongkos kirim akan kami kirim menyusul.</p>`,
+      { label: 'Lihat Pesanan', url: link }
+    );
+    await safeAll([
+      sendWhatsApp(tx.customerWhatsapp, msg),
+      sendEmail(tx.customerEmail, `Pesanan diterima ${tx.invoiceNumber} — SÍENA Perfume`, body, msg.replace(/\*/g, '')),
+    ]);
+    return;
+  }
+
   const wa =
     `Halo *${tx.customerName}*, terima kasih sudah memesan di *SÍENA Perfume* 🤍\n\n` +
     `Invoice: *${tx.invoiceNumber}*\n${itemsText(tx)}\n\n` +
-    `Subtotal: ${formatRupiah(tx.subtotal)}\nKode unik: *${padCode(tx.uniqueCode)}*\n` +
+    `Subtotal: ${formatRupiah(tx.subtotal)}\n` +
+    (tx.shippingCost > 0 ? `Ongkos kirim: ${formatRupiah(tx.shippingCost)}\n` : '') +
+    `Kode unik: *${padCode(tx.uniqueCode)}*\n` +
     `*Total bayar: ${formatRupiah(tx.totalAmount)}*\n` +
     `Metode: ${methodLabel(tx.paymentMethod)}\n\n` +
     `⚠️ Transfer *tepat sesuai nominal di atas* (termasuk kode unik) sebelum ${formatDateTime(tx.expiredAt)} WIB.\n\n` +
@@ -193,35 +223,47 @@ ${itemsTable(tx)}
 }
 
 /* ──────────────────────────────────────────────────────────
- * Trigger 2 — Bukti bayar diunggah → admin
+ * Trigger 2 — Pesanan baru / pembeli sudah bayar → admin
  * ────────────────────────────────────────────────────────── */
-export async function notifyProofUploaded(tx: NotifyTx): Promise<void> {
+async function sendToAdmin(tx: NotifyTx, subject: string, title: string): Promise<void> {
   const link = `${appUrl()}/admin/transactions?invoice=${encodeURIComponent(tx.invoiceNumber)}`;
   const adminWa = process.env.ADMIN_WHATSAPP;
-  const adminMail = process.env.ADMIN_NOTIFY_EMAIL ?? process.env.ADMIN_EMAIL;
+  const adminMail = process.env.ADMIN_NOTIFY_EMAIL || DEFAULT_ADMIN_EMAIL;
+  const unshipped = tx.status === 'waiting_shipping';
+  const address = [tx.shippingAddress, tx.city, tx.province].filter(Boolean).join(', ');
+  const total = `${formatRupiah(tx.totalAmount)}${unshipped ? ' + ongkir (belum dihitung)' : ''}`;
 
   const wa =
-    `🔔 *Pembeli sudah bayar — cek mutasi*\n\n` +
+    `🔔 *${title}*\n\n` +
     `Invoice: *${tx.invoiceNumber}*\nPembeli: ${tx.customerName}\n` +
-    `Nominal: *${formatRupiah(tx.totalAmount)}* (kode unik ${padCode(tx.uniqueCode)})\n` +
-    `Metode: ${methodLabel(tx.paymentMethod)}\n\nVerifikasi di dashboard:\n${link}`;
+    `WhatsApp: ${tx.customerWhatsapp}\nEmail: ${tx.customerEmail}\nAlamat: ${address}\n\n` +
+    `${itemsText(tx)}\n\n` +
+    `Total: *${total}* (kode unik ${padCode(tx.uniqueCode)})\n` +
+    `Metode: ${methodLabel(tx.paymentMethod)}\n\nBuka di admin:\n${link}`;
 
+  const row = (label: string, value: string) =>
+    `<tr><td valign="top" style="color:#6e6e73;width:90px">${label}</td><td>${esc(value)}</td></tr>`;
   const html = emailLayout(
-    'Pembeli menyatakan sudah bayar, cek mutasi',
-    `<table role="presentation" width="100%" style="font-size:14px;line-height:1.7">
-<tr><td style="color:#6e6e73;width:130px">Invoice</td><td><b>${esc(tx.invoiceNumber)}</b></td></tr>
-<tr><td style="color:#6e6e73">Pembeli</td><td>${esc(tx.customerName)}</td></tr>
-<tr><td style="color:#6e6e73">Nominal</td><td><b>${formatRupiah(tx.totalAmount)}</b> (kode unik ${padCode(tx.uniqueCode)})</td></tr>
-<tr><td style="color:#6e6e73">Metode</td><td>${esc(methodLabel(tx.paymentMethod))}</td></tr></table>`,
-    { label: 'Buka Dashboard Verifikasi', url: link }
+    title,
+    `<table role="presentation" width="100%" style="font-size:14px;line-height:1.7;margin-bottom:16px">
+${row('Invoice', tx.invoiceNumber)}${row('Pembeli', tx.customerName)}${row('WhatsApp', tx.customerWhatsapp)}${row('Email', tx.customerEmail)}${row('Alamat', address)}${row('Metode', methodLabel(tx.paymentMethod))}
+</table>
+${itemsTable(tx)}
+${unshipped ? '<p style="margin:16px 0 0;font-size:13px"><b>Ongkos kirim belum dihitung.</b></p>' : ''}`,
+    { label: 'Buka Pesanan', url: link }
   );
 
-  const jobs: Promise<unknown>[] = [];
+  const jobs: Promise<unknown>[] = [sendEmail(adminMail, subject, html, wa.replace(/\*/g, ''))];
   if (adminWa) jobs.push(sendWhatsApp(adminWa, wa));
-  else console.warn('[notif] ADMIN_WHATSAPP kosong — WA admin dilewati.');
-  if (adminMail) jobs.push(sendEmail(adminMail, `Verifikasi dibutuhkan: ${tx.invoiceNumber}`, html, wa.replace(/\*/g, '')));
-  else console.warn('[notif] ADMIN_NOTIFY_EMAIL kosong — email admin dilewati.');
   await safeAll(jobs);
+}
+
+export async function notifyAdminNewOrder(tx: NotifyTx): Promise<void> {
+  await sendToAdmin(tx, `Pesanan baru ${tx.invoiceNumber} — ${formatRupiah(tx.totalAmount)}`, 'Pesanan baru masuk');
+}
+
+export async function notifyAdminPaymentClaim(tx: NotifyTx): Promise<void> {
+  await sendToAdmin(tx, `Verifikasi dibutuhkan: ${tx.invoiceNumber}`, 'Pembeli sudah bayar, cek mutasi');
 }
 
 /* ──────────────────────────────────────────────────────────

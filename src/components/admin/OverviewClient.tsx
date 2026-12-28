@@ -2,23 +2,15 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { Download, Package, ShoppingBag, TrendingUp, Wallet } from 'lucide-react';
+import { Download, Package, ShoppingBag, TrendingUp } from 'lucide-react';
 import { formatDateTime, formatRupiah } from '@/lib/format';
 import { METHOD_LABEL, PERIOD_OPTIONS, type PaymentMethod, type TxStatus } from '@/lib/constants';
 import type { Overview } from '@/lib/analytics';
 import StatusBadge from '../StatusBadge';
-import { AreaChart, BarChart } from './Charts';
+import { BarChart } from './Charts';
 
 const PERIOD_KEY = 'siena-admin-period';
 const CARD = 'rounded-2xl bg-white shadow-[0_1px_2px_rgba(16,24,40,.04),0_10px_30px_-18px_rgba(16,24,40,.12)]';
-
-function growth(cur: number, prev: number): { text: string; tone: string } {
-  if (prev === 0 && cur === 0) return { text: 'Belum ada penjualan', tone: 'text-[#8b8da6]' };
-  if (prev === 0) return { text: 'Baru — belum ada pembanding', tone: 'text-emerald-600' };
-  const pct = ((cur - prev) / prev) * 100;
-  const up = pct >= 0;
-  return { text: `${up ? '▲ +' : '▼ '}${pct.toFixed(1).replace('.', ',')}% dari periode sebelumnya`, tone: up ? 'text-emerald-600' : 'text-rose-600' };
-}
 
 export default function OverviewClient() {
   const [days, setDays] = useState<number>(7);
@@ -52,12 +44,10 @@ export default function OverviewClient() {
   function pick(d: number) { setDays(d); try { localStorage.setItem(PERIOD_KEY, String(d)); } catch { /* abaikan */ } }
 
   const period = PERIOD_OPTIONS.find((p) => p.days === days)!;
-  const g = data ? growth(data.revenue, data.prevRevenue) : null;
   const loading = !data;
 
   const kpis = [
-    { label: 'Total Pendapatan', value: data ? formatRupiah(data.revenue) : '—', hint: g?.text ?? '', tone: g?.tone ?? '', Icon: Wallet, chip: 'bg-indigo-50 text-indigo-500' },
-    { label: 'Total Transaksi', value: data ? String(data.orders) : '—', hint: data ? `${data.unpaidCount} belum lunas` : '', tone: 'text-amber-600', Icon: ShoppingBag, chip: 'bg-emerald-50 text-emerald-500' },
+    { label: 'Pesanan Lunas', value: data ? String(data.orders) : '—', hint: data ? `${data.unpaidCount} belum lunas` : '', tone: 'text-amber-600', Icon: ShoppingBag, chip: 'bg-emerald-50 text-emerald-500' },
     { label: 'Item Terjual', value: data ? new Intl.NumberFormat('id-ID').format(data.itemsSold) : '—', hint: data ? `${data.activeProducts} produk aktif` : '', tone: 'text-emerald-600', Icon: Package, chip: 'bg-sky-50 text-sky-500' },
     { label: 'Belum Dibayar', value: data ? formatRupiah(data.unpaidAmount) : '—', hint: data ? `${data.unpaidCount} pesanan menunggu` : '', tone: 'text-rose-600', Icon: TrendingUp, chip: 'bg-rose-50 text-rose-500' },
   ];
@@ -79,7 +69,7 @@ export default function OverviewClient() {
             ))}
           </div>
           {data && (
-            <a href={`/api/admin/export?from=${data.since}&to=${data.until}`} aria-label="Unduh CSV transaksi lunas periode ini" title="Unduh CSV transaksi lunas periode ini"
+            <a href={`/api/admin/export?from=${data.since}&to=${data.until}`} aria-label="Unduh CSV pesanan lunas periode ini" title="Unduh CSV pesanan lunas periode ini"
               className="pressable grid h-9 w-9 flex-none place-items-center rounded-full bg-white text-[#6e6e73] shadow-sm hover:text-[#1d1d1f]"><Download size={16} /></a>
           )}
         </div>
@@ -87,7 +77,7 @@ export default function OverviewClient() {
 
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan" aria-busy={loading}>
+      <section className="grid gap-4 sm:grid-cols-3" aria-label="Ringkasan" aria-busy={loading}>
         {kpis.map(({ label, value, hint, tone, Icon, chip }) => (
           <div key={label} className={`${CARD} p-5`}>
             <div className="flex items-start justify-between">
@@ -100,26 +90,7 @@ export default function OverviewClient() {
         ))}
       </section>
 
-      <section className={`${CARD} p-5`} aria-label="Total pendapatan per periode">
-        <h2 className="text-sm font-semibold">Total pendapatan per periode</h2>
-        <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {PERIOD_OPTIONS.map((p) => {
-            const r = data?.periods.find((x) => x.days === p.days);
-            const on = p.days === days;
-            return (
-              <button key={p.days} type="button" onClick={() => pick(p.days)} aria-pressed={on}
-                className={`pressable rounded-xl border px-4 py-3 text-left transition ${on ? 'border-indigo-200 bg-indigo-50/70' : 'border-black/[.06] hover:bg-black/[.02]'}`}>
-                <dt className="text-xs text-[#6e6e73]">{p.label}</dt>
-                <dd className="mt-1 text-base font-semibold tabular-nums">{r ? formatRupiah(r.revenue) : '—'}</dd>
-                <dd className="text-[11px] text-[#8b8da6]">{r?.orders ?? 0} transaksi</dd>
-              </button>
-            );
-          })}
-        </dl>
-      </section>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className={`${CARD} p-5`} aria-label="Penjualan">
+      <section className={`${CARD} p-5`} aria-label="Penjualan">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-sm text-[#6e6e73]">Item Terjual</h2>
@@ -130,22 +101,9 @@ export default function OverviewClient() {
           <div className="mt-3 min-h-[200px]">{data ? <BarChart points={data.series} label={`Item terjual ${period.long}`} /> : <ChartSkeleton />}</div>
         </section>
 
-        <section className={`${CARD} p-5`} aria-label="Pendapatan">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-sm text-[#6e6e73]">Pendapatan</h2>
-              <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{data ? formatRupiah(data.revenue) : '—'}</p>
-              {g && <p className={`mt-1 text-xs font-medium ${g.tone}`}>{g.text}</p>}
-            </div>
-            <span className="rounded-full border border-black/[.08] px-3 py-1 text-[11px] text-[#6e6e73]">{period.long}</span>
-          </div>
-          <div className="mt-3 min-h-[200px]">{data ? <AreaChart points={data.series} label={`Pendapatan ${period.long}`} /> : <ChartSkeleton />}</div>
-        </section>
-      </div>
-
-      <section className={`${CARD} overflow-hidden`} aria-label="Transaksi terakhir">
+      <section className={`${CARD} overflow-hidden`} aria-label="Pesanan terakhir">
         <div className="flex items-center justify-between px-5 py-4">
-          <h2 className="text-base font-semibold">Transaksi Terakhir</h2>
+          <h2 className="text-base font-semibold">Pesanan Terakhir</h2>
           <Link href="/admin/transactions" className="pressable rounded-full border border-black/[.08] px-3.5 py-1.5 text-xs font-medium hover:bg-black/[.03]">Lihat Semua</Link>
         </div>
         <div className="overflow-x-auto">
@@ -164,7 +122,7 @@ export default function OverviewClient() {
                   <td className="px-5 py-3"><StatusBadge status={r.status as TxStatus} /></td>
                 </tr>
               ))}
-              {data && data.recent.length === 0 && <tr><td colSpan={6} className="px-5 py-10 text-center text-[#6e6e73]">Belum ada transaksi.</td></tr>}
+              {data && data.recent.length === 0 && <tr><td colSpan={6} className="px-5 py-10 text-center text-[#6e6e73]">Belum ada pesanan.</td></tr>}
               {!data && <tr><td colSpan={6} className="px-5 py-10 text-center text-[#6e6e73]">Memuat…</td></tr>}
             </tbody>
           </table>

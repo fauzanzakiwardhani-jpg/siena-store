@@ -15,8 +15,6 @@ export interface TxRow {
   uniqueCode: number;
   totalAmount: number;
   paymentMethod: PaymentMethod;
-  senderName: string | null;
-  proofImageUrl: string | null;
   rejectionReason: string | null;
   courier: string | null;
   trackingNumber: string | null;
@@ -28,13 +26,10 @@ export interface TxRow {
 }
 
 export interface Kpi {
-  revenue: number;
   waitingVerification: number;
   pending: number;
   today: number;
   cartEvents?: number;
-  paidOrders?: number;
-  periods: { days: number; revenue: number; orders: number }[];
 }
 
 export interface CatalogProduct {

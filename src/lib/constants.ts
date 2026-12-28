@@ -115,15 +115,7 @@ export function getCourierTrackingUrl(courier: string | null, trackingNumber: st
 export const SESSION_COOKIE = 'admin_session';
 export const SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 jam
 
-export const REVENUE_PERIODS = [
-  { days: 1, label: 'Hari ini' },
-  { days: 7, label: '7 hari' },
-  { days: 30, label: '1 bulan (30 hari)' },
-  { days: 90, label: '3 bulan (90 hari)' },
-  { days: 365, label: '1 tahun (365 hari)' },
-] as const;
-
-/** Pilihan periode di dashboard admin (filter pendapatan & grafik). */
+/** Pilihan periode di dashboard admin (filter ringkasan & grafik). */
 export const PERIOD_OPTIONS = [
   { days: 1, label: 'Hari Ini', long: 'hari ini' },
   { days: 7, label: '7 Hari', long: '7 hari terakhir' },

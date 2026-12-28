@@ -1,5 +1,4 @@
 import { prisma } from './prisma';
-import { PERIOD_OPTIONS } from './constants';
 import { startOfDayWib, wibDate } from './format';
 
 const DAY = 86_400_000;
@@ -7,14 +6,12 @@ const WIB_OFFSET = 7 * 3_600_000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const WEEKDAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
-export interface SeriesPoint { label: string; revenue: number; items: number; orders: number }
+export interface SeriesPoint { label: string; items: number; orders: number }
 export interface RecentTx { id: number; invoiceNumber: string; customerName: string; createdAt: string; totalAmount: number; paymentMethod: string; status: string }
 export interface Overview {
   days: number;
   since: string; // YYYY-MM-DD (WIB)
   until: string;
-  revenue: number;
-  prevRevenue: number;
   orders: number;
   itemsSold: number;
   activeProducts: number;
@@ -22,7 +19,6 @@ export interface Overview {
   unpaidAmount: number;
   actionCount: number;
   series: SeriesPoint[];
-  periods: { days: number; revenue: number; orders: number }[];
   recent: RecentTx[];
 }
 
@@ -73,28 +69,21 @@ function buildBuckets(days: number, sinceMs: number): { buckets: Bucket[]; keyOf
 export async function buildOverview(days: number): Promise<Overview> {
   const todayStart = startOfDayWib(wibDate());
   const since = new Date(todayStart.getTime() - (days - 1) * DAY);
-  const prevSince = new Date(since.getTime() - days * DAY);
 
   // Pesanan lunas dihitung menurut tanggal bayar (data lama tanpa paidAt → tanggal dibuat)
-  const inRange = (from: Date, to?: Date) => ({
+  const inRange = (from: Date) => ({
     status: 'paid',
     OR: [
-      { paidAt: { gte: from, ...(to ? { lt: to } : {}) } },
-      { paidAt: null, createdAt: { gte: from, ...(to ? { lt: to } : {}) } },
+      { paidAt: { gte: from } },
+      { paidAt: null, createdAt: { gte: from } },
     ],
   });
 
-  const [paid, prev, periods, unpaid, action, recent, activeProducts] = await Promise.all([
+  const [paid, unpaid, action, recent, activeProducts] = await Promise.all([
     prisma.transaction.findMany({
       where: inRange(since),
-      select: { totalAmount: true, paidAt: true, createdAt: true, items: { select: { quantity: true } } },
+      select: { paidAt: true, createdAt: true, items: { select: { quantity: true } } },
     }),
-    prisma.transaction.aggregate({ where: inRange(prevSince, since), _sum: { totalAmount: true } }),
-    Promise.all(PERIOD_OPTIONS.map(async ({ days: d }) => {
-      const from = new Date(todayStart.getTime() - (d - 1) * DAY);
-      const a = await prisma.transaction.aggregate({ where: inRange(from), _sum: { totalAmount: true }, _count: true });
-      return { days: d, revenue: a._sum.totalAmount ?? 0, orders: a._count };
-    })),
     prisma.transaction.aggregate({
       where: { status: { in: ['waiting_shipping', 'pending', 'waiting_verification'] } },
       _sum: { totalAmount: true }, _count: true,
@@ -105,22 +94,20 @@ export async function buildOverview(days: number): Promise<Overview> {
   ]);
 
   const { buckets, keyOf } = buildBuckets(days, since.getTime());
-  const map = new Map(buckets.map((b) => [b.key, { label: b.label, revenue: 0, items: 0, orders: 0 }]));
-  let revenue = 0, itemsSold = 0;
+  const map = new Map(buckets.map((b) => [b.key, { label: b.label, items: 0, orders: 0 }]));
+  let itemsSold = 0;
   for (const t of paid) {
     const at = (t.paidAt ?? t.createdAt).getTime();
     const qty = t.items.reduce((s, i) => s + i.quantity, 0);
-    revenue += t.totalAmount; itemsSold += qty;
+    itemsSold += qty;
     const slot = map.get(keyOf(at));
-    if (slot) { slot.revenue += t.totalAmount; slot.items += qty; slot.orders += 1; }
+    if (slot) { slot.items += qty; slot.orders += 1; }
   }
 
   return {
     days,
     since: wibDate(since),
     until: wibDate(),
-    revenue,
-    prevRevenue: prev._sum.totalAmount ?? 0,
     orders: paid.length,
     itemsSold,
     activeProducts,
@@ -128,7 +115,6 @@ export async function buildOverview(days: number): Promise<Overview> {
     unpaidAmount: unpaid._sum.totalAmount ?? 0,
     actionCount: action,
     series: [...map.values()],
-    periods,
     recent: recent.map((r) => ({
       id: r.id, invoiceNumber: r.invoiceNumber, customerName: r.customerName, createdAt: r.createdAt.toISOString(),
       totalAmount: r.totalAmount, paymentMethod: r.paymentMethod, status: r.status,

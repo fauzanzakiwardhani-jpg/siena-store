@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDateTime, formatRupiah, padCode, wibDate } from '@/lib/format';
 import {
   COURIERS,
-  REVENUE_PERIODS,
   METHOD_LABEL,
   REJECT_REASONS,
   SHIPPING_STATUSES,
@@ -82,12 +81,6 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
 
   const kpis = [
     {
-      label: 'Total Pendapatan',
-      value: kpi ? formatRupiah(kpi.revenue) : '—',
-      hint: `${kpi?.paidOrders ?? 0} transaksi lunas`,
-      tone: 'text-emerald-700',
-    },
-    {
       label: 'Masuk Keranjang',
       value: kpi ? String(kpi.cartEvents ?? 0) : '—',
       hint: 'Klik tambah keranjang',
@@ -106,7 +99,7 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
       tone: 'text-sky-700',
     },
     {
-      label: 'Transaksi Hari Ini',
+      label: 'Pesanan Hari Ini',
       value: kpi ? String(kpi.today) : '—',
       hint: 'Dibuat hari ini (WIB)',
       tone: 'text-ink',
@@ -115,9 +108,9 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-5 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Transaksi</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Pesanan</h1>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5" aria-label="Ringkasan">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Ringkasan">
         {kpis.map((k) => (
           <div key={k.label} className="card p-5">
             <p className="text-sm text-mute">{k.label}</p>
@@ -125,23 +118,6 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
             <p className="mt-1 text-xs text-mute">{k.hint}</p>
           </div>
         ))}
-      </section>
-
-      <section className="card p-5" aria-label="Pendapatan per periode">
-        <h2 className="font-semibold tracking-tight">Pendapatan</h2>
-        <p className="text-sm text-mute">Transaksi lunas menurut tanggal bayar (WIB), sudah termasuk ongkir.</p>
-        <dl className="mt-4 grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {REVENUE_PERIODS.map((p) => {
-            const r = kpi?.periods.find((x) => x.days === p.days);
-            return (
-              <div key={p.days}>
-                <dt className="text-sm text-mute">{p.label}</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums text-emerald-700">{r ? formatRupiah(r.revenue) : '—'}</dd>
-                <dd className="text-xs text-mute">{r?.orders ?? 0} transaksi</dd>
-              </div>
-            );
-          })}
-        </dl>
       </section>
 
       <section className="card p-4 sm:p-5">
@@ -154,7 +130,7 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
               </button>
             ))}
           </div>
-          <input className="input lg:max-w-xs" type="search" placeholder="Cari invoice / nama pembeli…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cari transaksi" />
+          <input className="input lg:max-w-xs" type="search" placeholder="Cari invoice / nama pembeli…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cari pesanan" />
         </div>
 
         {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
@@ -199,7 +175,7 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
                 </tr>
               ))}
               {!loading && items.length === 0 && (
-                <tr><td colSpan={7} className="px-3 py-10 text-center text-mute">Tidak ada transaksi.</td></tr>
+                <tr><td colSpan={7} className="px-3 py-10 text-center text-mute">Tidak ada pesanan.</td></tr>
               )}
               {loading && (
                 <tr><td colSpan={7} className="px-3 py-10 text-center text-mute">Memuat…</td></tr>
@@ -212,7 +188,7 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
       <section className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-end">
         <div className="flex-1">
           <h2 className="font-semibold tracking-tight">Export CSV</h2>
-          <p className="text-sm text-mute">Transaksi berstatus Lunas berdasarkan rentang tanggal pembuatan (WIB).</p>
+          <p className="text-sm text-mute">Pesanan berstatus Lunas berdasarkan rentang tanggal pembuatan (WIB).</p>
         </div>
         <div><label className="label" htmlFor="from">Dari</label><input id="from" type="date" className="input" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></div>
         <div><label className="label" htmlFor="to">Sampai</label><input id="to" type="date" className="input" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></div>
@@ -226,7 +202,6 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
 
 /* ───────────── Modal verifikasi, ongkir & resi pengiriman ───────────── */
 function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => void; onUpdated: (r: TxRow) => void }) {
-  const [zoom, setZoom] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reasonPick, setReasonPick] = useState<string>(REJECT_REASONS[0]);
   const [reasonOther, setReasonOther] = useState('');
@@ -359,15 +334,14 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
           <button onClick={onClose} className="btn-ghost !px-4 !py-2" aria-label="Tutup">Tutup ✕</button>
         </div>
 
-        <div className={`grid flex-1 gap-0 overflow-y-auto ${row.proofImageUrl ? 'md:grid-cols-2' : ''}`}>
-          {/* Kiri — detail pesanan, ongkir & input resi */}
+        <div className="flex-1 overflow-y-auto">
+          {/* Detail pesanan, ongkir & input resi */}
           <div className="space-y-5 p-6">
             <div className="rounded-2xl bg-amber-50 p-5">
               <p className="text-xs font-medium uppercase tracking-wide text-amber-900/70">Nominal tagihan</p>
               <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">{formatRupiah(row.totalAmount)}</p>
               <div className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
                 <div><span className="text-amber-900/70">Kode unik </span><b className="rounded-md bg-amber-200 px-2 py-0.5 text-lg tabular-nums">{padCode(row.uniqueCode)}</b></div>
-                {row.senderName && <div><span className="text-amber-900/70">Nama pengirim </span><b className="text-lg">{row.senderName}</b></div>}
               </div>
             </div>
 
@@ -523,24 +497,6 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
             </ul>
           </div>
 
-          {/* Kanan — bukti transfer (hanya pesanan lama) */}
-          {row.proofImageUrl && (
-          <div className="border-t border-black/[.08] bg-[#f5f5f7] p-6 md:border-l md:border-t-0">
-            <div className="mb-2 flex items-center justify-between text-sm">
-              <span className="font-medium">Bukti transfer</span>
-              {row.proofImageUrl && <span className="text-xs text-mute">Klik gambar untuk {zoom ? 'memperkecil' : 'memperbesar'}</span>}
-            </div>
-            {row.proofImageUrl ? (
-              <div className="max-h-[60vh] overflow-auto rounded-2xl border border-black/10 bg-white">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={row.proofImageUrl} alt={`Bukti transfer ${row.invoiceNumber}`} onClick={() => setZoom((z) => !z)}
-                  className={`block select-none transition-[width] duration-200 ${zoom ? 'w-[200%] max-w-none cursor-zoom-out' : 'w-full cursor-zoom-in'}`} />
-              </div>
-            ) : (
-              <div className="grid h-48 place-items-center rounded-2xl border border-dashed border-black/20 text-sm text-mute">Belum ada bukti transfer.</div>
-            )}
-          </div>
-          )}
         </div>
 
         {canAct && (
