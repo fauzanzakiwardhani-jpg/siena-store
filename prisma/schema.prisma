@@ -34,8 +34,6 @@ model Transaction {
   uniqueCode       Int
   totalAmount      Int
   paymentMethod    String // 'qris' | 'bank_transfer'
-  senderName       String?
-  proofImageUrl    String?
   rejectionReason  String?
   courier          String?
   trackingNumber   String?

@@ -34,7 +34,7 @@ export async function GET(req: Request) {
       orderBy: { createdAt: 'asc' },
     });
 
-    const header = ['Invoice', 'Tanggal (WIB)', 'Nama Pembeli', 'Email', 'WhatsApp', 'Produk', 'Subtotal', 'Kode Unik', 'Total', 'Metode', 'Nama Pengirim'];
+    const header = ['Invoice', 'Tanggal (WIB)', 'Nama Pembeli', 'Email', 'WhatsApp', 'Produk', 'Subtotal', 'Kode Unik', 'Total', 'Metode'];
     const lines = [header.map(cell).join(',')];
     for (const t of rows) {
       lines.push(
@@ -49,19 +49,15 @@ export async function GET(req: Request) {
           t.uniqueCode,
           t.totalAmount,
           METHOD_LABEL[t.paymentMethod as PaymentMethod] ?? t.paymentMethod,
-          t.senderName,
         ]
           .map(cell)
           .join(',')
       );
     }
-    const total = rows.reduce((a, t) => a + t.totalAmount, 0);
-    lines.push(['', '', '', '', '', 'TOTAL', '', '', total, '', ''].map(cell).join(','));
-
     return new Response('\uFEFF' + lines.join('\r\n'), {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="siena-transaksi-lunas_${from}_${to}.csv"`,
+        'Content-Disposition': `attachment; filename="siena-pesanan-lunas_${from}_${to}.csv"`,
         'Cache-Control': 'no-store',
       },
     });

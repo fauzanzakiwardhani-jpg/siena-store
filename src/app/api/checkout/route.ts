@@ -13,7 +13,7 @@ import {
 } from '@/lib/constants';
 import { generateInvoiceNumber, pickUniqueCode, releaseExpiredTransactions } from '@/lib/transactions';
 import { toNotifyTx, withItems } from '@/lib/mappers';
-import { notifyCheckoutCreated } from '@/lib/notificationService';
+import { notifyAdminNewOrder, notifyCheckoutCreated } from '@/lib/notificationService';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -117,7 +117,11 @@ export async function POST(req: Request) {
       { timeout: 15000, maxWait: 10000 }
     );
 
-    await notifyCheckoutCreated(toNotifyTx(created)).catch((e) => console.error('[notif] checkout:', e));
+    const info = toNotifyTx(created);
+    await Promise.all([
+      notifyCheckoutCreated(info).catch((e) => console.error('[notif] checkout:', e)),
+      notifyAdminNewOrder(info).catch((e) => console.error('[notif] admin:', e)),
+    ]);
 
     return NextResponse.json({ invoiceNumber: created.invoiceNumber });
   } catch (e) {

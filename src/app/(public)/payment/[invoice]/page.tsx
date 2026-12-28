@@ -161,7 +161,7 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
 
       {status === 'waiting_verification' && (
         <StatusBanner tone="amber" title="Menunggu verifikasi">
-          Bukti pembayaran Anda sudah kami terima dan sedang diperiksa. Kami akan mengabari lewat WhatsApp dan email setelah selesai.
+          Konfirmasi pembayaran Anda sudah kami terima dan sedang diperiksa. Kami akan mengabari lewat WhatsApp dan email setelah selesai.
         </StatusBanner>
       )}
       {status === 'rejected' && (

@@ -49,7 +49,7 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
     // Cek apakah produk pernah dibeli pada transaksi
     const usedCount = await prisma.transactionItem.count({ where: { productId: id } });
     if (usedCount > 0) {
-      return jsonError('Produk sudah tercatat di riwayat transaksi dan tidak bisa dihapus. Ubah stok menjadi 0 saja.', 400);
+      return jsonError('Produk sudah tercatat di riwayat pesanan dan tidak bisa dihapus. Ubah stok menjadi 0 saja.', 400);
     }
 
     await prisma.product.delete({ where: { id } });

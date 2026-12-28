@@ -13,8 +13,8 @@ export async function GET() {
   try {
     const [rows, action] = await Promise.all([
       prisma.transaction.findMany({
-        orderBy: { id: 'desc' },
-        take: 15,
+        orderBy: { updatedAt: 'desc' },
+        take: 30,
         select: { id: true, invoiceNumber: true, customerName: true, totalAmount: true, status: true, createdAt: true, city: true },
       }),
       prisma.transaction.count({ where: { status: { in: ['waiting_shipping', 'waiting_verification'] } } }),

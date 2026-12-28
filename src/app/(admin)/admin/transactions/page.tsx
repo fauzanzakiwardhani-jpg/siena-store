@@ -3,7 +3,7 @@ import { requireAdminPage } from '@/lib/adminAuth';
 import DashboardClient from '@/components/DashboardClient';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Transaksi' };
+export const metadata: Metadata = { title: 'Pesanan' };
 
 export default async function TransactionsPage({ searchParams }: { searchParams: { invoice?: string } }) {
   await requireAdminPage(); // validasi sesi ulang di sisi server

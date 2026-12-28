@@ -29,13 +29,13 @@ Tanpa `WA_API_TOKEN` / `SMTP_*`, semua notifikasi dicetak rapi ke terminal (`con
 
 1. **Rekening bank** di seed hanyalah placeholder → ganti di `/admin/settings` (QRIS sudah diisi dari gambar yang Anda berikan).
 2. **Harga & stok** di `prisma/seed.ts` adalah contoh (Rp 99.000 / 50 pcs). Sesuaikan lalu `npm run db:studio`, atau ubah seed dan jalankan ulang setelah menghapus `prisma/dev.db`.
-3. Ganti `ADMIN_PASSWORD` dan `SESSION_SECRET` (`openssl rand -hex 32`), set `APP_URL` ke domain asli, isi `ADMIN_WHATSAPP` & `ADMIN_NOTIFY_EMAIL`.
+3. Ganti `ADMIN_PASSWORD` dan `SESSION_SECRET` (`openssl rand -hex 32`), set `APP_URL` ke domain asli, isi `ADMIN_WHATSAPP` & `SMTP_*`.
 
 ## Struktur
 
 ```
 prisma/            schema.prisma, seed.ts, dev.db (dibuat saat setup)
-public/uploads/    proofs/ (bukti transfer, nama UUID) · qris/
+public/uploads/    qris/
 src/middleware.ts  lapisan 1: proteksi /admin/* & /api/admin/*
 src/lib/
   adminAuth.ts     lapisan 2: validasi ulang sesi di tiap handler/halaman admin
@@ -63,12 +63,11 @@ src/app/
 ## Catatan desain
 
 - **Harga tidak dipercaya dari klien**: `/api/checkout` hanya menerima `productId` + `quantity`, harga dihitung ulang dari DB; stok dikurangi atomik di `prisma.$transaction`.
-- **Kode unik** 001–999 dipilih acak dari kode yang tidak dipakai transaksi `pending`/`waiting_verification`. Total pendapatan di dashboard = jumlah `totalAmount` transaksi `paid` (termasuk kode unik).
+- **Kode unik** 001–999 dipilih acak dari kode yang tidak dipakai transaksi `pending`/`waiting_verification`.
 - **Nomor invoice** memakai 4 karakter acak (bukan urut) supaya halaman pembayaran orang lain tidak mudah ditebak.
 - **Stok** dikembalikan saat transaksi kedaluwarsa (60 menit) atau ditolak admin; keduanya idempotent (update bersyarat status).
 - Transaksi `waiting_verification` tidak kedaluwarsa otomatis.
 - Rate limit in-memory untuk login/checkout/konfirmasi (ganti Redis bila multi-instance).
-- Bukti transfer disimpan di `public/uploads/proofs` sesuai spesifikasi: bisa diakses siapa pun yang tahu URL UUID-nya. Untuk produksi, pertimbangkan storage privat.
 
 ## Pindah ke PostgreSQL/MySQL
 
@@ -82,10 +81,14 @@ Ubah `provider` di `schema.prisma` + `DATABASE_URL`, lalu `npx prisma migrate de
 
 | Halaman | URL |
 |---|---|
-| Dashboard (ringkasan, grafik, transaksi terakhir) | `/admin/dashboard` |
-| Transaksi (verifikasi, ongkir, resi, export CSV) | `/admin/transactions` |
+| Dashboard (ringkasan, grafik, pesanan terakhir) | `/admin/dashboard` |
+| Pesanan (verifikasi, ongkir, resi, export CSV) | `/admin/transactions` |
 | Produk · Pengaturan | `/admin/products` · `/admin/settings` |
 
-- Filter periode: **Hari Ini / 7 Hari / 1 Bulan / 3 Bulan / 1 Tahun**. Pendapatan = pesanan **Lunas** menurut tanggal bayar (WIB), sudah termasuk ongkir.
-- Notifikasi pesanan baru: lonceng di pojok kanan atas (polling 15 detik), banner + bunyi singkat saat pesanan masuk, dan jumlah di judul tab.
+- Filter periode: **Hari Ini / 7 Hari / 1 Bulan / 3 Bulan / 1 Tahun**.
+- Notifikasi: lonceng admin (cek tiap 15 detik), bunyi, notifikasi browser, serta email ke `sienaperfume@gmail.com` (perlu `SMTP_*`).
 - Etalase menampilkan "Terjual N" per produk (jumlah unit dari pesanan Lunas; disembunyikan jika 0).
+
+## Upgrade: hapus bukti pembayaran
+
+Jalankan `prisma/hapus-bukti-pembayaran.sql` sekali di database sebelum deploy.

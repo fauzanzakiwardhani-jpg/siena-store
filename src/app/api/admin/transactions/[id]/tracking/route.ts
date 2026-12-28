@@ -15,7 +15,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   try {
     const id = Number(params.id);
-    if (!Number.isInteger(id)) return jsonError('ID transaksi tidak valid.');
+    if (!Number.isInteger(id)) return jsonError('ID pesanan tidak valid.');
 
     let body: any;
     try {
@@ -38,9 +38,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
     await prisma.$transaction(async (tx) => {
       const existing = await tx.transaction.findUnique({ where: { id } });
-      if (!existing) throw new HttpError(404, 'Transaksi tidak ditemukan.');
+      if (!existing) throw new HttpError(404, 'Pesanan tidak ditemukan.');
       if (existing.status !== 'paid') {
-        throw new HttpError(409, 'Resi pengiriman hanya dapat diatur untuk transaksi berstatus Lunas.');
+        throw new HttpError(409, 'Resi pengiriman hanya dapat diatur untuk pesanan berstatus Lunas.');
       }
 
       await tx.transaction.update({
@@ -54,7 +54,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     });
 
     const fresh = await prisma.transaction.findUnique({ where: { id }, include: withItems });
-    if (!fresh) return jsonError('Transaksi tidak ditemukan.', 404);
+    if (!fresh) return jsonError('Pesanan tidak ditemukan.', 404);
 
     return NextResponse.json({ item: toTxRow(fresh) });
   } catch (e) {

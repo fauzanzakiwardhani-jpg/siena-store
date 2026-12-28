@@ -10,7 +10,7 @@ export default function LoginPage() {
         <div className="mb-8 text-center">
           <i className="logo-mask mx-auto mb-4 h-14 w-[31px]" aria-hidden />
           <h1 className="text-2xl font-semibold tracking-tight">Admin SÍENA</h1>
-          <p className="mt-1 text-sm text-mute">Masuk untuk mengelola transaksi.</p>
+          <p className="mt-1 text-sm text-mute">Masuk untuk mengelola pesanan.</p>
         </div>
         <LoginForm />
       </div>

@@ -16,7 +16,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   try {
     const id = Number(params.id);
-    if (!Number.isInteger(id)) return jsonError('ID transaksi tidak valid.');
+    if (!Number.isInteger(id)) return jsonError('ID pesanan tidak valid.');
 
     let body: any;
     try {
@@ -34,7 +34,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
     await prisma.$transaction(async (tx) => {
       const existing = await tx.transaction.findUnique({ where: { id } });
-      if (!existing) throw new HttpError(404, 'Transaksi tidak ditemukan.');
+      if (!existing) throw new HttpError(404, 'Pesanan tidak ditemukan.');
       if (existing.status !== 'waiting_shipping' && existing.status !== 'pending') {
         throw new HttpError(409, 'Ongkos kirim hanya bisa diatur sebelum pembeli menyatakan sudah bayar.');
       }
@@ -54,7 +54,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     });
 
     const fresh = await prisma.transaction.findUnique({ where: { id }, include: withItems });
-    if (!fresh) return jsonError('Transaksi tidak ditemukan.', 404);
+    if (!fresh) return jsonError('Pesanan tidak ditemukan.', 404);
 
     // Kirim notifikasi tagihan baru (sudah termasuk ongkir) ke WA & email pembeli
     await notifyCheckoutCreated(toNotifyTx(fresh)).catch((e) => console.error('[notif] shipping:', e));

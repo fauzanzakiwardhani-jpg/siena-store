@@ -31,13 +31,13 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     await prisma.$transaction(async (tx) => {
       const current = await tx.transaction.findUnique({ where: { id }, include: { items: true } });
       const allowed = action === 'paid' ? ['pending', 'waiting_verification', 'expired'] : ['waiting_verification'];
-      if (!current || !allowed.includes(current.status)) throw new HttpError(409, 'Status transaksi sudah berubah.');
+      if (!current || !allowed.includes(current.status)) throw new HttpError(409, 'Status pesanan sudah berubah.');
       // Update bersyarat: gagal jika status berubah di antara baca dan tulis
       const upd = await tx.transaction.updateMany({
         where: { id, status: current.status },
         data: action === 'paid' ? { status: 'paid', paidAt: new Date(), rejectionReason: null } : { status: 'rejected', rejectionReason: reason },
       });
-      if (upd.count === 0) throw new HttpError(409, 'Status transaksi sudah berubah.');
+      if (upd.count === 0) throw new HttpError(409, 'Status pesanan sudah berubah.');
       // Sudah hangus = stok telah dikembalikan, jadi potong lagi
       if (current.status === 'expired') {
         for (const it of current.items) {
@@ -49,7 +49,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     });
 
     const fresh = await prisma.transaction.findUnique({ where: { id }, include: withItems });
-    if (!fresh) return jsonError('Transaksi tidak ditemukan.', 404);
+    if (!fresh) return jsonError('Pesanan tidak ditemukan.', 404);
 
     await notifyStatusChanged(toNotifyTx(fresh), action).catch((e) => console.error('[notif] status:', e));
     return NextResponse.json({ item: toTxRow(fresh) });
