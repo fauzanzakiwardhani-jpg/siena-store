@@ -26,6 +26,33 @@ export default function SiteHeader() {
     return () => window.removeEventListener('scroll', onScroll);
   }, [path]);
 
+  // Geser jari di menu: bubble ikut, lepas untuk membuka
+  const start = useRef<Element | null>(null);
+  const linkAt = (e: React.PointerEvent) => {
+    const a = document.elementFromPoint(e.clientX, e.clientY)?.closest('a') ?? null;
+    return a && e.currentTarget.contains(a) ? a : null;
+  };
+  const drag = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse') return;
+      start.current = linkAt(e);
+      setHover(start.current?.getAttribute('href') ?? null);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse' || !start.current) return;
+      const a = linkAt(e);
+      if (a) setHover(a.getAttribute('href'));
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse' || !start.current) return;
+      const a = linkAt(e);
+      if (a && a !== start.current) a.click();
+      start.current = null;
+      setHover(null);
+    },
+    onPointerCancel: () => { start.current = null; setHover(null); },
+  };
+
   const active = hover ?? (path === '/cart' ? '/cart' : path === '/' ? section : '');
 
   useEffect(() => {
@@ -41,9 +68,9 @@ export default function SiteHeader() {
           SÍENA
         </Link>
         <MotionConfig reducedMotion="user">
-          <nav className="liquid-nav order-last w-full text-[11px] uppercase tracking-[.14em] md:order-none md:w-auto" aria-label="Navigasi utama" onPointerLeave={() => setHover(null)}>
+          <nav className="liquid-nav order-last w-full text-[11px] uppercase tracking-[.14em] md:order-none md:w-auto" aria-label="Navigasi utama" {...drag} onPointerLeave={() => setHover(null)}>
             {[['/#koleksi', 'Collection', 'collection'], ['/cart', 'Cart', 'cart']].map(([href, text, id]) => (
-              <Link key={href} href={href} data-testid={`nav-${id}-link`} onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(href)}>
+              <Link key={href} href={href} draggable={false} data-testid={`nav-${id}-link`} onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(href)}>
                 {active === href && <motion.span layoutId="nav-bubble" layoutDependency={active} className="liquid-bubble" transition={{ type: 'spring', stiffness: 380, damping: 26 }} aria-hidden />}
                 <span>{text}</span>
               </Link>
