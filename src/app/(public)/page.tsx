@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { getSoldMap } from '@/lib/sales';
-import ProductGrid from '@/components/ProductGrid';
+import ProductSearch from '@/components/ProductSearch';
 import { Reveal } from '@/components/MotionProvider';
 import { ArrowDownRight } from 'lucide-react';
 
@@ -20,7 +20,7 @@ export default async function HomePage() {
 
       <section id="koleksi" className="collection-section mx-auto max-w-6xl scroll-mt-20 px-5 pb-24 pt-28">
         <Reveal className="mb-12"><span className="eyebrow">The collection / 04</span><h2 className="editorial-heading">Find your<br/><em>signature.</em></h2></Reveal>
-        <ProductGrid products={products} />
+        <ProductSearch products={products} />
       </section>
     </>
   );
