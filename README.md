@@ -77,3 +77,15 @@ Ubah `provider` di `schema.prisma` + `DATABASE_URL`, lalu `npx prisma migrate de
 ## Perintah
 
 `npm run dev` · `build` · `start` · `db:push` · `db:seed` · `db:setup` · `db:studio` · `typecheck`
+
+## Dashboard admin (baru)
+
+| Halaman | URL |
+|---|---|
+| Dashboard (ringkasan, grafik, transaksi terakhir) | `/admin/dashboard` |
+| Transaksi (verifikasi, ongkir, resi, export CSV) | `/admin/transactions` |
+| Produk · Pengaturan | `/admin/products` · `/admin/settings` |
+
+- Filter periode: **Hari Ini / 7 Hari / 1 Bulan / 3 Bulan / 1 Tahun**. Pendapatan = pesanan **Lunas** menurut tanggal bayar (WIB), sudah termasuk ongkir.
+- Notifikasi pesanan baru: lonceng di pojok kanan atas (polling 15 detik), banner + bunyi singkat saat pesanan masuk, dan jumlah di judul tab.
+- Etalase menampilkan "Terjual N" per produk (jumlah unit dari pesanan Lunas; disembunyikan jika 0).

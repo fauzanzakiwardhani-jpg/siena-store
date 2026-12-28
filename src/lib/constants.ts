@@ -31,9 +31,7 @@ export const METHOD_LABEL: Record<PaymentMethod, string> = {
 
 export const REJECT_REASONS = [
   'Nominal transfer tidak sesuai',
-  'Bukti transfer tidak jelas / tidak valid',
   'Dana belum masuk ke rekening / QRIS',
-  'Bukti transfer sudah pernah dipakai',
 ] as const;
 
 export const JAVA_PROVINCES = [
@@ -90,17 +88,7 @@ export function isJavaProvince(province: string): boolean {
   return (JAVA_PROVINCES as readonly string[]).includes(province.trim());
 }
 
-export const COURIERS = [
-  'JNE',
-  'J&T Express',
-  'SiCepat',
-  'AnterAja',
-  'Paxel',
-  'ID Express',
-  'SPX Express',
-  'Pos Indonesia',
-  'GoSend / GrabExpress',
-] as const;
+export const COURIERS = ['JNE', 'J&T Express'] as const;
 
 export const SHIPPING_STATUSES = ['unshipped', 'packed', 'shipped', 'delivered'] as const;
 export type ShippingStatus = (typeof SHIPPING_STATUSES)[number];
@@ -126,3 +114,20 @@ export function getCourierTrackingUrl(courier: string | null, trackingNumber: st
 
 export const SESSION_COOKIE = 'admin_session';
 export const SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 jam
+
+export const REVENUE_PERIODS = [
+  { days: 1, label: 'Hari ini' },
+  { days: 7, label: '7 hari' },
+  { days: 30, label: '1 bulan (30 hari)' },
+  { days: 90, label: '3 bulan (90 hari)' },
+  { days: 365, label: '1 tahun (365 hari)' },
+] as const;
+
+/** Pilihan periode di dashboard admin (filter pendapatan & grafik). */
+export const PERIOD_OPTIONS = [
+  { days: 1, label: 'Hari Ini', long: 'hari ini' },
+  { days: 7, label: '7 Hari', long: '7 hari terakhir' },
+  { days: 30, label: '1 Bulan', long: '30 hari terakhir' },
+  { days: 90, label: '3 Bulan', long: '90 hari terakhir' },
+  { days: 365, label: '1 Tahun', long: '365 hari terakhir' },
+] as const;

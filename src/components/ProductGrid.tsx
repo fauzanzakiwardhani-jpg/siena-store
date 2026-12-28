@@ -6,6 +6,8 @@ import { splitDescription, type CatalogProduct } from '@/lib/types';
 import { maxQty, useCart } from '@/context/CartContext';
 import { useToast } from './Toast';
 
+const formatSold = (n: number) => new Intl.NumberFormat('id-ID').format(n);
+
 function ProductCard({ p, index }: { p: CatalogProduct; index: number }) {
   const { items, addToCart } = useCart();
   const { show } = useToast();
@@ -25,7 +27,7 @@ function ProductCard({ p, index }: { p: CatalogProduct; index: number }) {
     <article className="rise group card flex flex-col overflow-hidden" style={{ animationDelay: `${index * 60}ms` }} data-testid={`product-card-${p.id}`}>
       <Link href={`/product/${p.id}`} className="block overflow-hidden" aria-label={`Lihat ${p.name}`} data-testid={`product-image-link-${p.id}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={p.imageUrl} alt={p.name} loading="lazy"
+        <img decoding="async" src={p.imageUrl} alt={p.name} loading="lazy"
           className={`aspect-[4/3] w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] ${soldOut ? 'opacity-50 grayscale' : ''}`} />
       </Link>
       <div className="flex flex-1 flex-col p-4">
@@ -37,6 +39,11 @@ function ProductCard({ p, index }: { p: CatalogProduct; index: number }) {
         <p className={`mt-0.5 text-xs ${soldOut ? 'text-red-600' : p.stock <= 5 ? 'text-amber-700' : 'text-mute'}`}>
           {soldOut ? 'Stok habis' : `Sisa stok: ${p.stock}`}
         </p>
+        {(p.sold ?? 0) > 0 && (
+          <p className="mt-0.5 text-xs text-mute" data-testid={`sold-${p.id}`}>
+            Terjual {formatSold(p.sold!)}
+          </p>
+        )}
         <button type="button" onClick={add} disabled={soldOut || atMax} data-testid={`add-to-cart-${p.id}`}
           className="btn pressable mt-4 w-full !px-3 !py-2.5 text-sm">
           {soldOut ? 'Stok habis' : atMax ? 'Maksimum di keranjang' : '+ Tambah ke Keranjang'}

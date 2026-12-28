@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDateTime, formatRupiah, padCode, wibDate } from '@/lib/format';
 import {
   COURIERS,
+  REVENUE_PERIODS,
   METHOD_LABEL,
   REJECT_REASONS,
   SHIPPING_STATUSES,
@@ -95,7 +96,7 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
     {
       label: 'Perlu Verifikasi',
       value: kpi ? String(kpi.waitingVerification) : '—',
-      hint: 'Bukti bayar masuk',
+      hint: 'Cek di mutasi',
       tone: 'text-amber-700',
     },
     {
@@ -114,7 +115,7 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-5 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Dashboard Transaksi</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Transaksi</h1>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5" aria-label="Ringkasan">
         {kpis.map((k) => (
@@ -124,6 +125,23 @@ export default function DashboardClient({ initialInvoice }: { initialInvoice: st
             <p className="mt-1 text-xs text-mute">{k.hint}</p>
           </div>
         ))}
+      </section>
+
+      <section className="card p-5" aria-label="Pendapatan per periode">
+        <h2 className="font-semibold tracking-tight">Pendapatan</h2>
+        <p className="text-sm text-mute">Transaksi lunas menurut tanggal bayar (WIB), sudah termasuk ongkir.</p>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {REVENUE_PERIODS.map((p) => {
+            const r = kpi?.periods.find((x) => x.days === p.days);
+            return (
+              <div key={p.days}>
+                <dt className="text-sm text-mute">{p.label}</dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums text-emerald-700">{r ? formatRupiah(r.revenue) : '—'}</dd>
+                <dd className="text-xs text-mute">{r?.orders ?? 0} transaksi</dd>
+              </div>
+            );
+          })}
+        </dl>
       </section>
 
       <section className="card p-4 sm:p-5">
@@ -214,7 +232,7 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
   const [reasonOther, setReasonOther] = useState('');
   const [shippingCost, setShippingCost] = useState<string>(String(row.shippingCost || ''));
   const [shippingNote, setShippingNote] = useState<string>(row.shippingNote ?? '');
-  const [courier, setCourier] = useState<string>(row.courier || COURIERS[0]);
+  const [courier, setCourier] = useState<string>((COURIERS as readonly string[]).includes(row.courier ?? '') ? row.courier! : '');
   const [trackingNumber, setTrackingNumber] = useState<string>(row.trackingNumber ?? '');
   const [shippingStatus, setShippingStatus] = useState<ShippingStatus>((row.shippingStatus as ShippingStatus) || 'packed');
   const [busy, setBusy] = useState(false);
@@ -224,7 +242,7 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
   useEffect(() => {
     setShippingCost(String(row.shippingCost || ''));
     setShippingNote(row.shippingNote ?? '');
-    setCourier(row.courier || COURIERS[0]);
+    setCourier((COURIERS as readonly string[]).includes(row.courier ?? '') ? row.courier! : '');
     setTrackingNumber(row.trackingNumber ?? '');
     setShippingStatus((row.shippingStatus as ShippingStatus) || 'packed');
     setSavedMsg('');
@@ -241,7 +259,8 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
     };
   }, [onClose]);
 
-  const canAct = row.status === 'waiting_verification';
+  const canAct = ['pending', 'waiting_verification', 'expired'].includes(row.status);
+  const canReject = row.status === 'waiting_verification';
   const canSetShipping = row.status === 'waiting_shipping' || row.status === 'pending';
   const canSetTracking = row.status === 'paid';
 
@@ -340,7 +359,7 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
           <button onClick={onClose} className="btn-ghost !px-4 !py-2" aria-label="Tutup">Tutup ✕</button>
         </div>
 
-        <div className="grid flex-1 gap-0 overflow-y-auto md:grid-cols-2">
+        <div className={`grid flex-1 gap-0 overflow-y-auto ${row.proofImageUrl ? 'md:grid-cols-2' : ''}`}>
           {/* Kiri — detail pesanan, ongkir & input resi */}
           <div className="space-y-5 p-6">
             <div className="rounded-2xl bg-amber-50 p-5">
@@ -348,7 +367,7 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
               <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">{formatRupiah(row.totalAmount)}</p>
               <div className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
                 <div><span className="text-amber-900/70">Kode unik </span><b className="rounded-md bg-amber-200 px-2 py-0.5 text-lg tabular-nums">{padCode(row.uniqueCode)}</b></div>
-                <div><span className="text-amber-900/70">Nama pengirim </span><b className="text-lg">{row.senderName ?? '—'}</b></div>
+                {row.senderName && <div><span className="text-amber-900/70">Nama pengirim </span><b className="text-lg">{row.senderName}</b></div>}
               </div>
             </div>
 
@@ -428,6 +447,7 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
                       onChange={(e) => setCourier(e.target.value)}
                       className="input bg-white"
                     >
+                      <option value="">Pilih JNE / J&T</option>
                       {COURIERS.map((c) => (
                         <option key={c} value={c}>{c}</option>
                       ))}
@@ -503,7 +523,8 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
             </ul>
           </div>
 
-          {/* Kanan — bukti transfer */}
+          {/* Kanan — bukti transfer (hanya pesanan lama) */}
+          {row.proofImageUrl && (
           <div className="border-t border-black/[.08] bg-[#f5f5f7] p-6 md:border-l md:border-t-0">
             <div className="mb-2 flex items-center justify-between text-sm">
               <span className="font-medium">Bukti transfer</span>
@@ -519,6 +540,7 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
               <div className="grid h-48 place-items-center rounded-2xl border border-dashed border-black/20 text-sm text-mute">Belum ada bukti transfer.</div>
             )}
           </div>
+          )}
         </div>
 
         {canAct && (
@@ -542,7 +564,8 @@ function VerifyModal({ row, onClose, onUpdated }: { row: TxRow; onClose: () => v
             ) : (
               <div className="flex flex-wrap gap-3">
                 <button className="btn-success" disabled={busy} onClick={() => act('paid')}>{busy ? 'Memproses…' : 'Konfirmasi Lunas (paid)'}</button>
-                <button className="btn-danger" disabled={busy} onClick={() => setRejecting(true)}>Tolak (rejected)</button>
+                {canReject && <button className="btn-danger" disabled={busy} onClick={() => setRejecting(true)}>Tolak (rejected)</button>}
+                <p className="w-full text-xs text-mute">Konfirmasi hanya jika uang {formatRupiah(row.totalAmount)} sudah terlihat di mutasi.</p>
               </div>
             )}
           </div>

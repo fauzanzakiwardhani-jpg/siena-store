@@ -34,6 +34,7 @@ export interface Kpi {
   today: number;
   cartEvents?: number;
   paidOrders?: number;
+  periods: { days: number; revenue: number; orders: number }[];
 }
 
 export interface CatalogProduct {
@@ -43,6 +44,8 @@ export interface CatalogProduct {
   price: number;
   stock: number;
   imageUrl: string;
+  /** Jumlah unit terjual (pesanan lunas). Opsional: hanya diisi di halaman etalase. */
+  sold?: number;
 }
 
 /** Deskripsi di DB berformat "Tagline — karakter wangi. Eau de Parfum 50 ml." */

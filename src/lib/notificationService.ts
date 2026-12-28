@@ -196,22 +196,21 @@ ${itemsTable(tx)}
  * Trigger 2 — Bukti bayar diunggah → admin
  * ────────────────────────────────────────────────────────── */
 export async function notifyProofUploaded(tx: NotifyTx): Promise<void> {
-  const link = `${appUrl()}/admin/dashboard?invoice=${encodeURIComponent(tx.invoiceNumber)}`;
+  const link = `${appUrl()}/admin/transactions?invoice=${encodeURIComponent(tx.invoiceNumber)}`;
   const adminWa = process.env.ADMIN_WHATSAPP;
   const adminMail = process.env.ADMIN_NOTIFY_EMAIL ?? process.env.ADMIN_EMAIL;
 
   const wa =
-    `🔔 *Bukti bayar baru — perlu verifikasi*\n\n` +
-    `Invoice: *${tx.invoiceNumber}*\nPembeli: ${tx.customerName}\nNama pengirim: *${tx.senderName ?? '-'}*\n` +
+    `🔔 *Pembeli sudah bayar — cek mutasi*\n\n` +
+    `Invoice: *${tx.invoiceNumber}*\nPembeli: ${tx.customerName}\n` +
     `Nominal: *${formatRupiah(tx.totalAmount)}* (kode unik ${padCode(tx.uniqueCode)})\n` +
     `Metode: ${methodLabel(tx.paymentMethod)}\n\nVerifikasi di dashboard:\n${link}`;
 
   const html = emailLayout(
-    'Bukti pembayaran baru perlu diverifikasi',
+    'Pembeli menyatakan sudah bayar, cek mutasi',
     `<table role="presentation" width="100%" style="font-size:14px;line-height:1.7">
 <tr><td style="color:#6e6e73;width:130px">Invoice</td><td><b>${esc(tx.invoiceNumber)}</b></td></tr>
 <tr><td style="color:#6e6e73">Pembeli</td><td>${esc(tx.customerName)}</td></tr>
-<tr><td style="color:#6e6e73">Nama pengirim</td><td><b>${esc(tx.senderName ?? '-')}</b></td></tr>
 <tr><td style="color:#6e6e73">Nominal</td><td><b>${formatRupiah(tx.totalAmount)}</b> (kode unik ${padCode(tx.uniqueCode)})</td></tr>
 <tr><td style="color:#6e6e73">Metode</td><td>${esc(methodLabel(tx.paymentMethod))}</td></tr></table>`,
     { label: 'Buka Dashboard Verifikasi', url: link }
