@@ -29,12 +29,22 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     if (action === 'rejected' && reason.length < 3) return jsonError('Alasan penolakan wajib diisi.');
 
     await prisma.$transaction(async (tx) => {
-      // Update bersyarat: hanya transaksi yang sedang menunggu verifikasi
+      const current = await tx.transaction.findUnique({ where: { id }, include: { items: true } });
+      const allowed = action === 'paid' ? ['pending', 'waiting_verification', 'expired'] : ['waiting_verification'];
+      if (!current || !allowed.includes(current.status)) throw new HttpError(409, 'Status transaksi sudah berubah.');
+      // Update bersyarat: gagal jika status berubah di antara baca dan tulis
       const upd = await tx.transaction.updateMany({
-        where: { id, status: 'waiting_verification' },
-        data: action === 'paid' ? { status: 'paid', rejectionReason: null } : { status: 'rejected', rejectionReason: reason },
+        where: { id, status: current.status },
+        data: action === 'paid' ? { status: 'paid', paidAt: new Date(), rejectionReason: null } : { status: 'rejected', rejectionReason: reason },
       });
-      if (upd.count === 0) throw new HttpError(409, 'Transaksi tidak berstatus "Perlu Verifikasi" (mungkin sudah diproses).');
+      if (upd.count === 0) throw new HttpError(409, 'Status transaksi sudah berubah.');
+      // Sudah hangus = stok telah dikembalikan, jadi potong lagi
+      if (current.status === 'expired') {
+        for (const it of current.items) {
+          const dec = await tx.product.updateMany({ where: { id: it.productId, stock: { gte: it.quantity } }, data: { stock: { decrement: it.quantity } } });
+          if (dec.count === 0) throw new HttpError(409, 'Stok sudah tidak cukup. Hubungi pembeli untuk pengembalian dana.');
+        }
+      }
       if (action === 'rejected') await restoreStock(tx, id);
     });
 

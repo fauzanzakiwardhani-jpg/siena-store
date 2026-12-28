@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAdminApi } from '@/lib/adminAuth';
 import { HttpError, handleError, jsonError } from '@/lib/http';
 import { cleanText } from '@/lib/validation';
-import { SHIPPING_STATUSES, type ShippingStatus } from '@/lib/constants';
+import { COURIERS, SHIPPING_STATUSES, type ShippingStatus } from '@/lib/constants';
 import { toTxRow, withItems } from '@/lib/mappers';
 
 export const runtime = 'nodejs';
@@ -31,6 +31,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     if (!SHIPPING_STATUSES.includes(shippingStatus)) {
       return jsonError('Status pengiriman tidak valid.');
     }
+    if (courier && !(COURIERS as readonly string[]).includes(courier)) return jsonError('Ekspedisi harus JNE atau J&T.');
     if ((shippingStatus === 'shipped' || shippingStatus === 'delivered') && (!courier || trackingNumber.length < 4)) {
       return jsonError('Nama kurir dan nomor resi wajib diisi saat status Dikirim / Diterima.');
     }

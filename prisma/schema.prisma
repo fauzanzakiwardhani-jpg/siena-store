@@ -41,6 +41,7 @@ model Transaction {
   shippingStatus   String            @default("unshipped") // unshipped | packed | shipped | delivered
   status           String            @default("pending") // waiting_shipping | pending | waiting_verification | paid | rejected | expired
   expiredAt        DateTime
+  paidAt           DateTime?
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
   items            TransactionItem[]

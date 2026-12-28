@@ -36,7 +36,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       const existing = await tx.transaction.findUnique({ where: { id } });
       if (!existing) throw new HttpError(404, 'Transaksi tidak ditemukan.');
       if (existing.status !== 'waiting_shipping' && existing.status !== 'pending') {
-        throw new HttpError(409, 'Ongkos kirim hanya bisa diatur sebelum pembeli mengunggah bukti bayar.');
+        throw new HttpError(409, 'Ongkos kirim hanya bisa diatur sebelum pembeli menyatakan sudah bayar.');
       }
 
       const newTotal = existing.subtotal + shippingCost + existing.uniqueCode;
