@@ -1,6 +1,6 @@
 # SÍENA Perfume — Toko Online (Next.js 14 + Prisma + SQLite)
 
-Katalog, checkout, pembayaran manual (QRIS / transfer rekening pribadi), verifikasi admin, dan notifikasi WhatsApp + Email dalam satu proyek.
+Katalog, checkout, pembayaran manual (QRIS / transfer rekening pribadi), konfirmasi bayar tanpa unggah bukti, verifikasi admin, dan notifikasi WhatsApp + Email dalam satu proyek.
 
 ## Menjalankan (development)
 
@@ -42,7 +42,7 @@ src/lib/
   session.ts       token sesi HMAC-SHA256 (HttpOnly cookie `admin_session`, 8 jam)
   transactions.ts  releaseExpiredTransactions(), kode unik, nomor invoice
   notificationService.ts  WhatsApp (Fonnte/Wablas) + Nodemailer, fallback console
-  upload.ts        validasi JPG/PNG/WEBP (ekstensi + magic bytes), maks 2MB, nama UUID
+  upload.ts        (QRIS) validasi JPG/PNG/WEBP (ekstensi + magic bytes), maks 2MB, nama UUID
 src/app/
   (public)/        layout bersih tanpa link admin · / · product/[id] · cart · checkout · payment/[invoice]
   (admin)/admin/   layout dengan navigasi + Logout · login · dashboard · settings
