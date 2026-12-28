@@ -8,6 +8,7 @@ import AddToCartPanel from '@/components/AddToCartPanel';
 import ProductGrid from '@/components/ProductGrid';
 import { Reveal } from '@/components/MotionProvider';
 import { getScentCopy } from '@/lib/scentCopy';
+import { getSoldMap } from '@/lib/sales';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,10 @@ export default async function ProductPage({ params }: { params: { id: string } }
   if (!p) notFound();
   const { tagline, rest } = splitDescription(p.description);
   const scent = getScentCopy(p.name);
-  const others = await prisma.product.findMany({ where: { id: { not: p.id } }, orderBy: { id: 'asc' } });
+  const soldMap = await getSoldMap();
+  const sold = soldMap.get(p.id) ?? 0;
+  const others = (await prisma.product.findMany({ where: { id: { not: p.id } }, orderBy: { id: 'asc' } }))
+    .map((o) => ({ ...o, sold: soldMap.get(o.id) ?? 0 }));
 
   return (
     <div className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8">
@@ -50,6 +54,7 @@ export default async function ProductPage({ params }: { params: { id: string } }
           <p className="mt-4 text-2xl font-semibold tabular-nums tracking-tight">{formatRupiah(p.price)}</p>
           <p className={`mt-1 text-sm ${p.stock <= 0 ? 'text-red-600' : p.stock <= 5 ? 'text-amber-700' : 'text-mute'}`}>
             {p.stock <= 0 ? 'Stok habis' : p.stock <= 5 ? `Stok tinggal ${p.stock}` : 'Stok tersedia'}
+            {sold > 0 && <span className="text-mute" data-testid="sold-count"> · Terjual {new Intl.NumberFormat('id-ID').format(sold)}</span>}
           </p>
 
           <p className="mt-6 text-[17px] leading-relaxed text-mute">{rest}</p>

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import AdminNav from '@/components/AdminNav';
+import AdminShell from '@/components/admin/AdminShell';
 import { getAdminSession } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
@@ -10,10 +10,7 @@ export const metadata: Metadata = {
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await getAdminSession();
-  return (
-    <div className="min-h-screen bg-[#f5f5f7]">
-      {session && <AdminNav email={session.email} />}
-      {children}
-    </div>
-  );
+  // Halaman login: tanpa sidebar
+  if (!session) return <div className="min-h-screen bg-[#f4f5fb]">{children}</div>;
+  return <AdminShell email={session.email}>{children}</AdminShell>;
 }

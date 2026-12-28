@@ -1,12 +1,16 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { requireAdminPage } from '@/lib/adminAuth';
-import DashboardClient from '@/components/DashboardClient';
+import OverviewClient from '@/components/admin/OverviewClient';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Dashboard Transaksi' };
+export const metadata: Metadata = { title: 'Dashboard' };
 
 export default async function DashboardPage({ searchParams }: { searchParams: { invoice?: string } }) {
-  await requireAdminPage(); // validasi sesi ulang di sisi server
-  const invoice = typeof searchParams.invoice === 'string' ? searchParams.invoice.slice(0, 40) : '';
-  return <DashboardClient initialInvoice={invoice} />;
+  await requireAdminPage();
+  // Tautan lama dari notifikasi (/admin/dashboard?invoice=…) diarahkan ke halaman Transaksi.
+  if (typeof searchParams.invoice === 'string' && searchParams.invoice) {
+    redirect(`/admin/transactions?invoice=${encodeURIComponent(searchParams.invoice.slice(0, 40))}`);
+  }
+  return <OverviewClient />;
 }
