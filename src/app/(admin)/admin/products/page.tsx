@@ -18,6 +18,7 @@ export default async function AdminProductsPage() {
       price: true,
       stock: true,
       imageUrl: true,
+      images: true,
     },
   });
 

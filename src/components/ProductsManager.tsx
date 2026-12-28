@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatRupiah } from '@/lib/format';
+import { cropTo4x5 } from '@/lib/cropImage';
+import { MAX_PRODUCT_IMAGES } from '@/lib/productImages';
 
 export type ProductItem = {
   id: number;
@@ -11,6 +13,7 @@ export type ProductItem = {
   price: number;
   stock: number;
   imageUrl: string;
+  images: string[];
 };
 
 export default function ProductsManager({ initialProducts }: { initialProducts: ProductItem[] }) {
@@ -22,7 +25,9 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
+  const [images, setImages] = useState<string[]>([]);
+  const [urlInput, setUrlInput] = useState('');
+  const [processing, setProcessing] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +39,8 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
     setDescription('');
     setPrice('');
     setStock('');
-    setImageUrl('');
+    setImages([]);
+    setUrlInput('');
   }
 
   function startEdit(p: ProductItem) {
@@ -45,14 +51,56 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
     setDescription(p.description);
     setPrice(String(p.price));
     setStock(String(p.stock));
-    setImageUrl(p.imageUrl);
+    // produk lama belum punya daftar slide: pakai foto sampulnya
+    setImages(p.images.length ? p.images : [p.imageUrl]);
+    setUrlInput('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function addFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    const room = MAX_PRODUCT_IMAGES - images.length;
+    setError(files.length > room ? `Maksimal ${MAX_PRODUCT_IMAGES} foto. Sisanya tidak ditambahkan.` : null);
+    setProcessing(true);
+    try {
+      for (const file of files.slice(0, room)) {
+        const out = await cropTo4x5(file);
+        setImages((prev) => [...prev, out].slice(0, MAX_PRODUCT_IMAGES));
+      }
+    } catch (err: any) {
+      setError(err.message || 'Gagal memproses gambar.');
+    } finally {
+      setProcessing(false);
+    }
+  }
+
+  function addUrl() {
+    const url = urlInput.trim();
+    if (!url) return;
+    if (!/^(https?:\/\/|\/)/.test(url)) return setError('URL gambar harus diawali https:// atau /');
+    setError(null);
+    setImages((prev) => [...prev, url].slice(0, MAX_PRODUCT_IMAGES));
+    setUrlInput('');
+  }
+
+  function removeImage(index: number) {
+    setImages((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function moveLeft(index: number) {
+    setImages((prev) => {
+      const next = [...prev];
+      [next[index - 1], next[index]] = [next[index], next[index - 1]];
+      return next;
+    });
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+    if (images.length === 0) return setError('Tambahkan minimal 1 foto produk.');
     setLoading(true);
 
     try {
@@ -61,7 +109,7 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
         description,
         price: Number(price),
         stock: Number(stock),
-        imageUrl,
+        images,
       };
 
       const url = editingId ? `/api/admin/products/${editingId}` : '/api/admin/products';
@@ -156,19 +204,6 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
           </div>
 
           <div>
-            <label className="label" htmlFor="p-image">URL Gambar *</label>
-            <input
-              id="p-image"
-              type="text"
-              required
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="https://... atau /images/produk.jpg"
-              className="input"
-            />
-          </div>
-
-          <div>
             <label className="label" htmlFor="p-price">Harga (Rp) *</label>
             <input
               id="p-price"
@@ -211,8 +246,64 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
           />
         </div>
 
+        <fieldset className="space-y-3">
+          <legend className="label">
+            Foto Produk * ({images.length}/{MAX_PRODUCT_IMAGES})
+          </legend>
+          <p className="text-xs text-mute">
+            Foto otomatis dipotong di tengah ke rasio 4:5. Foto pertama menjadi sampul.
+          </p>
+
+          <div className="grid max-w-md grid-cols-3 gap-3">
+            {images.map((src, i) => (
+              <div key={`${i}-${src.slice(-24)}`} className="space-y-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={src} alt={`Slide ${i + 1}`} className="aspect-[4/5] w-full rounded-xl border border-black/10 object-cover" />
+                <p className="text-center text-xs text-mute">{i === 0 ? 'Sampul' : `Slide ${i + 1}`}</p>
+                <div className="flex justify-center gap-3 text-xs">
+                  {i > 0 && (
+                    <button type="button" onClick={() => moveLeft(i)} aria-label={`Geser slide ${i + 1} ke kiri`} className="py-1 font-medium">
+                      ← Geser
+                    </button>
+                  )}
+                  <button type="button" onClick={() => removeImage(i)} aria-label={`Hapus slide ${i + 1}`} className="py-1 font-medium text-red-700">
+                    Hapus
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            {images.length < MAX_PRODUCT_IMAGES && (
+              <label className="grid aspect-[4/5] cursor-pointer place-items-center rounded-xl border border-dashed border-black/30 text-center text-xs font-medium focus-within:ring-2 focus-within:ring-black/40">
+                {processing ? 'Memproses…' : '+ Unggah foto'}
+                <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={addFiles} disabled={processing} className="sr-only" />
+              </label>
+            )}
+          </div>
+
+          {images.length < MAX_PRODUCT_IMAGES && (
+            <div className="flex max-w-md gap-2">
+              <input
+                type="text"
+                aria-label="URL gambar"
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addUrl();
+                  }
+                }}
+                placeholder="Atau tempel URL: https://..."
+                className="input"
+              />
+              <button type="button" onClick={addUrl} className="btn-ghost">Tambah</button>
+            </div>
+          )}
+        </fieldset>
+
         <div>
-          <button type="submit" disabled={loading} className="btn">
+          <button type="submit" disabled={loading || processing} className="btn">
             {loading ? 'Menyimpan…' : editingId ? 'Simpan Perubahan' : 'Tambah Produk'}
           </button>
         </div>
@@ -243,7 +334,7 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
                       <img
                         src={p.imageUrl}
                         alt={p.name}
-                        className="h-12 w-12 rounded-xl border border-black/10 object-cover"
+                        className="aspect-[4/5] w-12 flex-none rounded-lg border border-black/10 object-cover"
                       />
                       <div>
                         <div className="font-medium text-ink">{p.name}</div>

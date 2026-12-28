@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
   const [rows, soldMap] = await Promise.all([prisma.product.findMany({ orderBy: { id: 'asc' } }), getSoldMap()]);
-  const products = rows.map((p) => ({ ...p, sold: soldMap.get(p.id) ?? 0 }));
+  const products = rows.map(({ images: _, ...p }) => ({ ...p, sold: soldMap.get(p.id) ?? 0 }));
   return (
     <>
       <section className="siena-hero">

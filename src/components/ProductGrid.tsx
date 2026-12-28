@@ -28,7 +28,7 @@ function ProductCard({ p, index }: { p: CatalogProduct; index: number }) {
       <Link href={`/product/${p.id}`} className="block overflow-hidden" aria-label={`Lihat ${p.name}`} data-testid={`product-image-link-${p.id}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img decoding="async" src={p.imageUrl} alt={p.name} loading="lazy"
-          className={`aspect-[4/3] w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] ${soldOut ? 'opacity-50 grayscale' : ''}`} />
+          className={`aspect-[4/5] w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] ${soldOut ? 'opacity-50 grayscale' : ''}`} />
       </Link>
       <div className="flex flex-1 flex-col p-4">
         <h3 className="text-[15px] font-semibold leading-tight tracking-[-.01em] sm:text-base">

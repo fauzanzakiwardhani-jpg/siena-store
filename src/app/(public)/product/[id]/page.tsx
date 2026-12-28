@@ -6,6 +6,7 @@ import { formatRupiah } from '@/lib/format';
 import { splitDescription } from '@/lib/types';
 import AddToCartPanel from '@/components/AddToCartPanel';
 import ProductGrid from '@/components/ProductGrid';
+import ProductCarousel from '@/components/ProductCarousel';
 import { Reveal } from '@/components/MotionProvider';
 import { getScentCopy } from '@/lib/scentCopy';
 import { getSoldMap } from '@/lib/sales';
@@ -31,7 +32,7 @@ export default async function ProductPage({ params }: { params: { id: string } }
   const soldMap = await getSoldMap();
   const sold = soldMap.get(p.id) ?? 0;
   const others = (await prisma.product.findMany({ where: { id: { not: p.id } }, orderBy: { id: 'asc' } }))
-    .map((o) => ({ ...o, sold: soldMap.get(o.id) ?? 0 }));
+    .map(({ images: _, ...o }) => ({ ...o, sold: soldMap.get(o.id) ?? 0 }));
 
   return (
     <div className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8">
@@ -44,8 +45,7 @@ export default async function ProductPage({ params }: { params: { id: string } }
 
       <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
         <div className="lg:sticky lg:top-24 lg:self-start">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={p.imageUrl} alt={p.name} className={`aspect-[16/10] w-full rounded-[28px] object-cover shadow-[0_30px_70px_-35px_rgba(0,0,0,.45)] ${p.stock <= 0 ? 'opacity-60 grayscale' : ''}`} />
+          <ProductCarousel key={p.id} name={p.name} images={p.images.length ? p.images : [p.imageUrl]} soldOut={p.stock <= 0} />
         </div>
 
         <Reveal>

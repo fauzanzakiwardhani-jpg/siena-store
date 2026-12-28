@@ -20,6 +20,7 @@ const TITLES: Record<string, string> = {
   '/admin/dashboard': 'Dashboard', '/admin/transactions': 'Transaksi', '/admin/products': 'Produk', '/admin/settings': 'Pengaturan',
 };
 const SEEN_KEY = 'siena-admin-seen-order';
+const SIDEBAR_KEY = 'siena-admin-sidebar';
 
 function ago(iso: string): string {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -44,6 +45,7 @@ export default function AdminShell({ email, children }: { email: string; childre
   const pathname = usePathname();
   const router = useRouter();
   const [menu, setMenu] = useState(false);
+  const [collapsed, setCollapsed] = useState(false); // sidebar desktop
   const [busy, setBusy] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [items, setItems] = useState<Notif[]>([]);
@@ -54,6 +56,9 @@ export default function AdminShell({ email, children }: { email: string; childre
   const bellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { setMenu(false); setBellOpen(false); }, [pathname]);
+  useEffect(() => {
+    try { setCollapsed(localStorage.getItem(SIDEBAR_KEY) === 'closed'); } catch { /* storage diblokir */ }
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMenu(false); setBellOpen(false); } };
     document.addEventListener('keydown', onKey);
@@ -103,6 +108,13 @@ export default function AdminShell({ email, children }: { email: string; childre
     const base = document.title.replace(/^\(\d+\)\s/, '');
     document.title = unread > 0 ? `(${unread}) ${base}` : base;
   }, [unread, pathname]);
+
+  function toggleSidebar() {
+    if (!window.matchMedia('(min-width: 1024px)').matches) return setMenu(true);
+    const next = !collapsed;
+    setCollapsed(next);
+    try { localStorage.setItem(SIDEBAR_KEY, next ? 'closed' : 'open'); } catch { /* storage diblokir */ }
+  }
 
   function markRead() {
     const max = items[0]?.id ?? 0;
@@ -156,7 +168,7 @@ export default function AdminShell({ email, children }: { email: string; childre
 
   return (
     <div className="min-h-screen bg-[#f4f5fb] text-[#1d1d1f]">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 lg:block">{sidebar}</aside>
+      <aside id="admin-sidebar" className={`fixed inset-y-0 left-0 z-30 hidden w-60 transition-[transform,visibility] duration-200 motion-reduce:transition-none lg:block ${collapsed ? 'invisible -translate-x-full' : ''}`}>{sidebar}</aside>
 
       {menu && (
         <div className="fixed inset-0 z-50 flex bg-black/40 backdrop-blur-[1px] lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && setMenu(false)}>
@@ -167,10 +179,10 @@ export default function AdminShell({ email, children }: { email: string; childre
         </div>
       )}
 
-      <div className="lg:pl-60">
+      <div className={`transition-[padding] duration-200 motion-reduce:transition-none ${collapsed ? '' : 'lg:pl-60'}`}>
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-black/[.06] bg-white/85 px-4 backdrop-blur-xl sm:px-8">
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setMenu(true)} aria-label="Buka menu" className="grid h-10 w-10 place-items-center rounded-full hover:bg-black/5 lg:hidden"><Menu size={20} /></button>
+            <button type="button" onClick={toggleSidebar} aria-label="Buka atau tutup menu" className="grid h-10 w-10 place-items-center rounded-full hover:bg-black/5"><Menu size={20} /></button>
             <p className="text-[15px] font-semibold tracking-tight">{title}</p>
           </div>
 
