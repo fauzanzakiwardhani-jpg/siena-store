@@ -19,7 +19,7 @@ export default function SiteHeader() {
     if (path !== '/') return;
     const onScroll = () => {
       const passed = (id: string) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < window.innerHeight * 0.4;
-      setSection(passed('koleksi') ? '/#koleksi' : window.scrollY > 100 && passed('cerita') ? '/#cerita' : '');
+      setSection(passed('koleksi') ? '/#koleksi' : '');
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -42,7 +42,7 @@ export default function SiteHeader() {
         </Link>
         <MotionConfig reducedMotion="user">
           <nav className="liquid-nav order-last w-full text-[11px] uppercase tracking-[.14em] md:order-none md:w-auto" aria-label="Navigasi utama" onPointerLeave={() => setHover(null)}>
-            {[['/#koleksi', 'Collection', 'collection'], ['/#cerita', 'The scent', 'story'], ['/cart', 'Cart', 'cart']].map(([href, text, id]) => (
+            {[['/#koleksi', 'Collection', 'collection'], ['/cart', 'Cart', 'cart']].map(([href, text, id]) => (
               <Link key={href} href={href} data-testid={`nav-${id}-link`} onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(href)}>
                 {active === href && <motion.span layoutId="nav-bubble" layoutDependency={active} className="liquid-bubble" transition={{ type: 'spring', stiffness: 380, damping: 26 }} aria-hidden />}
                 <span>{text}</span>

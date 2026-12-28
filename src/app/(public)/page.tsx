@@ -16,7 +16,7 @@ export default async function HomePage() {
         <div className="hero-image-wrap"><img src={products.find((p) => p.name.toLowerCase().includes('blue lagoon'))?.imageUrl ?? products[0]?.imageUrl} alt="SÍENA fragrance" fetchPriority="high" decoding="async" /><span className="hero-image-label">Blue Lagoon<br/><small>Eau de Parfum / 50ml</small></span></div>
         <span className="hero-note">SÍENA / 001<br/>Objects of memory</span>
       </section>
-      <div id="cerita" className="siena-marquee scroll-mt-28"><div>THE ART OF A LASTING IMPRESSION <span>✦</span> THE ART OF A LASTING IMPRESSION <span>✦</span></div></div>
+      <div className="siena-marquee"><div>THE ART OF A LASTING IMPRESSION <span>✦</span> THE ART OF A LASTING IMPRESSION <span>✦</span></div></div>
 
       <section id="koleksi" className="collection-section mx-auto max-w-6xl scroll-mt-20 px-5 pb-24 pt-28">
         <Reveal className="mb-12"><span className="eyebrow">The collection / 04</span><h2 className="editorial-heading">Find your<br/><em>signature.</em></h2></Reveal>
