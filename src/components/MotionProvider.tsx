@@ -13,7 +13,7 @@ export function Reveal({ children, className = '', delay = 0 }: { children: Reac
 export default function MotionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const lenis = new Lenis({ lerp: 0.08, smoothWheel: true });
+    const lenis = new Lenis({ lerp: 0.08, smoothWheel: true, allowNestedScroll: true, anchors: true });
     let frame = 0;
     const raf = (time: number) => { lenis.raf(time); frame = requestAnimationFrame(raf); };
     frame = requestAnimationFrame(raf);

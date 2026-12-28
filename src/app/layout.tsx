@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import './siena.css';
+import './motion.css';
 
 export const metadata: Metadata = {
   title: { default: 'SÍENA — Objects of memory', template: '%s · SÍENA' },
