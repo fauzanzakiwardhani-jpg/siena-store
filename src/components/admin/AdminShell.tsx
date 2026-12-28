@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, LayoutDashboard, LogOut, Menu, Package, Receipt, Settings, X } from 'lucide-react';
+import { Bell, LayoutDashboard, LogOut, Package, Receipt, Settings, X } from 'lucide-react';
 import { formatRupiah } from '@/lib/format';
 import { STATUS_LABEL, type TxStatus } from '@/lib/constants';
 
@@ -21,6 +21,8 @@ const TITLES: Record<string, string> = {
 };
 const SEEN_KEY = 'siena-admin-seen-order';
 const SIDEBAR_KEY = 'siena-admin-sidebar';
+// Kurva gerak: cepat di awal, mendarat dengan lembut
+const EASE = 'ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none motion-reduce:delay-0';
 
 function ago(iso: string): string {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -46,6 +48,7 @@ export default function AdminShell({ email, children }: { email: string; childre
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const [collapsed, setCollapsed] = useState(false); // sidebar desktop
+  const [ready, setReady] = useState(false); // animasi aktif setelah status tersimpan diterapkan
   const [busy, setBusy] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [items, setItems] = useState<Notif[]>([]);
@@ -58,7 +61,19 @@ export default function AdminShell({ email, children }: { email: string; childre
   useEffect(() => { setMenu(false); setBellOpen(false); }, [pathname]);
   useEffect(() => {
     try { setCollapsed(localStorage.getItem(SIDEBAR_KEY) === 'closed'); } catch { /* storage diblokir */ }
+    const t = setTimeout(() => setReady(true), 50);
+    return () => clearTimeout(t);
   }, []);
+  useEffect(() => {
+    if (!menu) return;
+    // Kunci scroll halaman selama menu HP terbuka; tutup sendiri bila layar melebar ke desktop
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const onWide = () => { if (wide.matches) setMenu(false); };
+    const before = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    wide.addEventListener('change', onWide);
+    return () => { document.body.style.overflow = before; wide.removeEventListener('change', onWide); };
+  }, [menu]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMenu(false); setBellOpen(false); } };
     document.addEventListener('keydown', onKey);
@@ -133,31 +148,45 @@ export default function AdminShell({ email, children }: { email: string; childre
   const title = TITLES[pathname] ?? 'Admin';
   const initial = (email[0] ?? 'A').toUpperCase();
 
-  const sidebar = (
+  const activeIndex = NAV.findIndex((n) => n.href === pathname);
+  // Isi sidebar muncul berurutan saat dibuka, dan hilang serentak saat ditutup
+  const item = (shown: boolean) => `transition-[opacity,transform] duration-300 ${EASE} ${shown ? 'translate-x-0 opacity-100' : '-translate-x-4 opacity-0'}`;
+  const delay = (shown: boolean, i: number) => ({ transitionDelay: shown ? `${80 + i * 40}ms` : '0ms' });
+
+  const renderSidebar = (shown: boolean) => (
     <div className="flex h-full flex-col bg-[#171826] text-[#c9cbe0]">
       <div className="flex items-center gap-2.5 px-5 pb-4 pt-5 text-white">
         <i className="logo-mask h-6 w-4" aria-hidden />
         <span className="text-[15px] font-semibold tracking-[.14em]">SÍENA</span>
         <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] tracking-wider">ADMIN</span>
       </div>
-      <nav className="mt-2 flex flex-col gap-1 px-3" aria-label="Navigasi admin">
-        {NAV.map(({ href, label, Icon, ...rest }) => {
+      <nav className="relative mt-2 flex flex-col gap-1 px-3" aria-label="Navigasi admin">
+        {/* Penanda menu aktif: meluncur ke menu yang dipilih (tinggi item 40px + jarak 4px) */}
+        {activeIndex >= 0 && (
+          <span aria-hidden style={{ transform: `translateY(${activeIndex * 44}px)` }}
+            className={`absolute inset-x-3 top-0 h-10 rounded-xl bg-indigo-500 shadow-[0_8px_20px_-8px_rgba(99,102,241,.8)] transition-transform duration-500 ${EASE}`} />
+        )}
+        {NAV.map(({ href, label, Icon, ...rest }, i) => {
           const active = pathname === href;
           const showBadge = 'badge' in rest && action > 0;
           return (
-            <Link key={href} href={href} aria-current={active ? 'page' : undefined}
-              className={`pressable flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${active ? 'bg-indigo-500 font-medium text-white shadow-[0_8px_20px_-8px_rgba(99,102,241,.8)]' : 'hover:bg-white/[.07] hover:text-white'}`}>
-              <Icon size={17} strokeWidth={1.9} aria-hidden />
-              <span className="flex-1">{label}</span>
-              {showBadge && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-white/15 px-1.5 text-[11px] font-semibold text-white tabular-nums" aria-label={`${action} perlu tindakan`}>{action}</span>}
-            </Link>
+            <div key={href} className={`relative ${item(shown)}`} style={delay(shown, i)}>
+              <Link href={href} aria-current={active ? 'page' : undefined} onClick={() => setMenu(false)}
+                className={`pressable group flex h-10 items-center gap-3 rounded-xl px-3 text-sm ${active ? 'font-medium text-white' : 'hover:bg-white/[.07] hover:text-white'}`}>
+                <Icon size={17} strokeWidth={1.9} aria-hidden className="transition-transform duration-200 group-hover:scale-110 motion-reduce:transition-none" />
+                <span className="flex-1 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none">{label}</span>
+                {showBadge && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-white/15 px-1.5 text-[11px] font-semibold text-white tabular-nums" aria-label={`${action} perlu tindakan`}>{action}</span>}
+              </Link>
+            </div>
           );
         })}
         <div className="my-3 h-px bg-white/10" />
-        <button type="button" onClick={logout} disabled={busy}
-          className="pressable flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-rose-400 transition hover:bg-rose-500/10 disabled:opacity-50">
-          <LogOut size={17} strokeWidth={1.9} aria-hidden /> {busy ? 'Keluar…' : 'Keluar'}
-        </button>
+        <div className={item(shown)} style={delay(shown, NAV.length)}>
+          <button type="button" onClick={logout} disabled={busy}
+            className="pressable flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-rose-400 hover:bg-rose-500/10 disabled:opacity-50">
+            <LogOut size={17} strokeWidth={1.9} aria-hidden /> {busy ? 'Keluar…' : 'Keluar'}
+          </button>
+        </div>
       </nav>
       <div className="mt-auto flex items-center gap-3 border-t border-white/10 px-5 py-4">
         <span className="grid h-9 w-9 flex-none place-items-center rounded-full bg-indigo-500 text-sm font-semibold text-white">{initial}</span>
@@ -168,21 +197,28 @@ export default function AdminShell({ email, children }: { email: string; childre
 
   return (
     <div className="min-h-screen bg-[#f4f5fb] text-[#1d1d1f]">
-      <aside id="admin-sidebar" className={`fixed inset-y-0 left-0 z-30 hidden w-60 transition-[transform,visibility] duration-200 motion-reduce:transition-none lg:block ${collapsed ? 'invisible -translate-x-full' : ''}`}>{sidebar}</aside>
+      <aside id="admin-sidebar" className={`fixed inset-y-0 left-0 z-30 hidden w-60 lg:block ${ready ? `transition-[transform,visibility] duration-500 ${EASE}` : ''} ${collapsed ? 'invisible -translate-x-full' : ''}`}>{renderSidebar(!collapsed)}</aside>
 
-      {menu && (
-        <div className="fixed inset-0 z-50 flex bg-black/40 backdrop-blur-[1px] lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && setMenu(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Menu admin" className="relative h-full w-64 max-w-[82vw] shadow-2xl">
-            {sidebar}
-            <button type="button" onClick={() => setMenu(false)} aria-label="Tutup menu" className="absolute right-3 top-4 grid h-9 w-9 place-items-center rounded-full text-white/70 hover:bg-white/10"><X size={18} /></button>
-          </div>
+      {/* Menu HP: selalu terpasang agar animasi tutupnya ikut berjalan */}
+      <div className={`fixed inset-0 z-50 transition-[visibility] duration-500 motion-reduce:transition-none lg:hidden ${menu ? 'visible' : 'invisible'}`}>
+        <div aria-hidden onClick={() => setMenu(false)} className={`absolute inset-0 bg-black/45 backdrop-blur-[2px] transition-opacity duration-500 ${EASE} ${menu ? 'opacity-100' : 'opacity-0'}`} />
+        <div role="dialog" aria-modal="true" aria-label="Menu admin" className={`relative h-full w-64 max-w-[82vw] shadow-2xl transition-transform duration-500 ${EASE} ${menu ? 'translate-x-0' : '-translate-x-full'}`}>
+          {renderSidebar(menu)}
+          <button type="button" onClick={() => setMenu(false)} aria-label="Tutup menu" className="absolute right-3 top-4 grid h-9 w-9 place-items-center rounded-full text-white/70 hover:bg-white/10"><X size={18} /></button>
         </div>
-      )}
+      </div>
 
-      <div className={`transition-[padding] duration-200 motion-reduce:transition-none ${collapsed ? '' : 'lg:pl-60'}`}>
+      <div className={`${ready ? `transition-[padding] duration-500 ${EASE}` : ''} ${collapsed ? '' : 'lg:pl-60'}`}>
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-black/[.06] bg-white/85 px-4 backdrop-blur-xl sm:px-8">
           <div className="flex items-center gap-2">
-            <button type="button" onClick={toggleSidebar} aria-label="Buka atau tutup menu" className="grid h-10 w-10 place-items-center rounded-full hover:bg-black/5"><Menu size={20} /></button>
+            <button type="button" onClick={toggleSidebar} aria-label="Buka atau tutup menu" className="grid h-10 w-10 place-items-center rounded-full hover:bg-black/5">
+              {/* Ikon 3 garis: garis tengah memendek saat sidebar desktop terbuka */}
+              <span aria-hidden className="flex w-[18px] flex-col gap-[4px]">
+                <span className="h-0.5 w-full rounded-full bg-current" />
+                <span className={`h-0.5 w-full rounded-full bg-current transition-[width] duration-300 ${EASE} ${collapsed ? '' : 'lg:w-3'}`} />
+                <span className="h-0.5 w-full rounded-full bg-current" />
+              </span>
+            </button>
             <p className="text-[15px] font-semibold tracking-tight">{title}</p>
           </div>
 
