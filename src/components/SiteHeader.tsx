@@ -53,7 +53,7 @@ export default function SiteHeader() {
     onPointerCancel: () => { start.current = null; setHover(null); },
   };
 
-  const active = hover ?? (path === '/cart' ? '/cart' : path === '/' ? section : '');
+  const active = hover ?? (path === '/cart' || path === '/orders' ? path : path === '/' ? section : '');
 
   useEffect(() => {
     if (ready && totalItems > prev.current) setPop((n) => n + 1);
@@ -69,7 +69,7 @@ export default function SiteHeader() {
         </Link>
         <MotionConfig reducedMotion="user">
           <nav className="liquid-nav order-last w-full text-[11px] uppercase tracking-[.14em] md:order-none md:w-auto" aria-label="Navigasi utama" {...drag} onPointerLeave={() => setHover(null)}>
-            {[['/#koleksi', 'Collection', 'collection'], ['/cart', 'Cart', 'cart']].map(([href, text, id]) => (
+            {[['/#koleksi', 'Collection', 'collection'], ['/cart', 'Cart', 'cart'], ['/orders', 'Pesanan', 'orders']].map(([href, text, id]) => (
               <Link key={href} href={href} draggable={false} data-testid={`nav-${id}-link`} onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(href)}>
                 {active === href && <motion.span layoutId="nav-bubble" layoutDependency={active} className="liquid-bubble" transition={{ type: 'spring', stiffness: 380, damping: 26 }} aria-hidden />}
                 <span>{text}</span>

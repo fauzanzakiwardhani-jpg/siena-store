@@ -38,12 +38,24 @@ export async function POST(req: Request) {
     if (!Number.isInteger(price) || price < 0) return jsonError('Harga harus berupa angka bulat >= 0.');
     if (!Number.isInteger(stock) || stock < 0) return jsonError('Stok harus berupa angka bulat >= 0.');
 
-    const product = await prisma.product.create({
-      data: { name, description, price, stock, images, imageUrl: images[0] },
+    const create = () =>
+      prisma.product.create({ data: { name, description, price, stock, images, imageUrl: images[0] } });
+    const product = await create().catch(async (e) => {
+      if (e?.code !== 'P2002') throw e;
+      // Seed memakai ID manual, jadi penomoran otomatis tertinggal: samakan lalu coba lagi.
+      await prisma.$executeRawUnsafe(
+        `SELECT setval(pg_get_serial_sequence('"Product"', 'id'), (SELECT COALESCE(MAX(id), 0) + 1 FROM "Product"), false)`
+      );
+      return create();
     });
 
     return NextResponse.json({ product }, { status: 201 });
-  } catch (e) {
+  } catch (e: any) {
+    // Halaman ini khusus admin, jadi kode error database aman ditampilkan.
+    if (e?.code) {
+      console.error('[api] produk:', e);
+      return jsonError(`Gagal menyimpan produk (kode ${e.code}).`, 500);
+    }
     return handleError(e);
   }
 }

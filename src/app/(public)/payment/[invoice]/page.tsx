@@ -13,6 +13,7 @@ import {
   type ShippingStatus,
   type TxStatus,
 } from '@/lib/constants';
+import SaveOrder from '@/components/SaveOrder';
 import Countdown from '@/components/Countdown';
 import CopyButton from '@/components/CopyButton';
 import ConfirmForm from '@/components/ConfirmForm';
@@ -75,6 +76,8 @@ export default async function PaymentPage({ params }: { params: { invoice: strin
   return (
     <div className="mx-auto max-w-3xl space-y-5 px-5 py-10 sm:px-8">
       <Link href="/" className="inline-flex min-h-11 items-center text-sm text-mute hover:text-ink" data-testid="back-home-button">← Kembali ke Beranda</Link>
+      <Link href="/orders" className="ml-4 inline-flex min-h-11 items-center text-sm font-medium underline">Pesanan Saya</Link>
+      <SaveOrder invoice={trx.invoiceNumber} />
       <div className="text-center">
         <p className="text-sm text-mute">Nomor Invoice</p>
         <h1 className="mt-1 text-xl font-semibold tracking-tight">{trx.invoiceNumber}</h1>
