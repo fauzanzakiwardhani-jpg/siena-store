@@ -96,7 +96,8 @@ let transporter: nodemailer.Transporter | null = null;
 function getTransporter() {
   if (transporter) return transporter;
   // Cukup isi SMTP_PASS (sandi aplikasi Gmail); sisanya sudah punya nilai bawaan.
-  const pass = process.env.SMTP_PASS;
+  // Google menampilkan sandi aplikasi dengan spasi; buang spasinya.
+  const pass = process.env.SMTP_PASS?.replace(/\s/g, '');
   if (!pass) return null;
   const port = Number(process.env.SMTP_PORT || 465);
   transporter = nodemailer.createTransport({
@@ -307,4 +308,22 @@ ${itemsTable(tx)}
     sendWhatsApp(tx.customerWhatsapp, wa),
     sendEmail(tx.customerEmail, `Pembayaran ditolak ${tx.invoiceNumber} — SÍENA Perfume`, html, wa.replace(/\*/g, '')),
   ]);
+}
+
+/** Kirim email percobaan ke admin dan kembalikan penyebabnya bila gagal. */
+export async function sendTestEmail(): Promise<{ ok: boolean; message: string }> {
+  const to = process.env.ADMIN_NOTIFY_EMAIL || DEFAULT_ADMIN_EMAIL;
+  const t = getTransporter();
+  if (!t) return { ok: false, message: 'SMTP_PASS belum diisi di Vercel (atau belum redeploy).' };
+  try {
+    await t.sendMail({
+      from: process.env.EMAIL_FROM || process.env.SMTP_USER || DEFAULT_ADMIN_EMAIL,
+      to,
+      subject: 'Tes notifikasi SÍENA',
+      text: 'Email notifikasi pesanan sudah berfungsi.',
+    });
+    return { ok: true, message: `Terkirim ke ${to}. Cek juga folder Spam dan Semua Email.` };
+  } catch (e: any) {
+    return { ok: false, message: `Gagal (${e?.code ?? 'error'}): ${String(e?.message ?? e).slice(0, 200)}` };
+  }
 }

@@ -1,3 +1,4 @@
+import TestEmail from '@/components/TestEmail';
 import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
 import { requireAdminPage } from '@/lib/adminAuth';
@@ -22,6 +23,7 @@ export default async function SettingsPage() {
           qrisPayload: s?.qrisPayload ?? '',
         }}
       />
+      <TestEmail />
     </main>
   );
 }
