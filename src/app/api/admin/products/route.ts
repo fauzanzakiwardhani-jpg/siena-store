@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAdminApi } from '@/lib/adminAuth';
 import { jsonError, handleError } from '@/lib/http';
 import { parseImages } from '@/lib/productImages';
+import { parseScentFields } from '@/lib/scentCopy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,6 +33,7 @@ export async function POST(req: Request) {
     const images = parseImages(body?.images);
     const price = Number(body?.price);
     const stock = Number(body?.stock);
+    const scent = parseScentFields(body);
 
     if (!name) return jsonError('Nama produk wajib diisi.');
     if (!images) return jsonError('Unggah 1 sampai 3 foto produk yang valid.');
@@ -39,7 +41,7 @@ export async function POST(req: Request) {
     if (!Number.isInteger(stock) || stock < 0) return jsonError('Stok harus berupa angka bulat >= 0.');
 
     const create = () =>
-      prisma.product.create({ data: { name, description, price, stock, images, imageUrl: images[0] } });
+      prisma.product.create({ data: { name, description, price, stock, images, imageUrl: images[0], ...scent } });
     const product = await create().catch(async (e) => {
       if (e?.code !== 'P2002') throw e;
       // Seed memakai ID manual, jadi penomoran otomatis tertinggal: samakan lalu coba lagi.

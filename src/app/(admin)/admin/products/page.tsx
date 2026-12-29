@@ -19,6 +19,12 @@ export default async function AdminProductsPage() {
       stock: true,
       imageUrl: true,
       images: true,
+      scentVibe: true,
+      topNotes: true,
+      middleNotes: true,
+      baseNotes: true,
+      performance: true,
+      closing: true,
     },
   });
 

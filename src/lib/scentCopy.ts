@@ -11,3 +11,55 @@ export function getScentCopy(name: string): ScentCopy | null {
   const key = name.replace(/^SÍENA\s+/i, '').trim().toLowerCase();
   return COPY[key] ?? null;
 }
+
+/** Nama kolom komposisi aroma di tabel Product. */
+export const SCENT_KEYS = ['scentVibe', 'topNotes', 'middleNotes', 'baseNotes', 'performance', 'closing'] as const;
+export type ScentFields = Record<(typeof SCENT_KEYS)[number], string>;
+
+export function emptyScentFields(): ScentFields {
+  return { scentVibe: '', topNotes: '', middleNotes: '', baseNotes: '', performance: '', closing: '' };
+}
+
+/** Ambil isian aroma dari body request admin. */
+export function parseScentFields(body: any): ScentFields {
+  const out = emptyScentFields();
+  for (const key of SCENT_KEYS) {
+    const v = body?.[key];
+    if (typeof v === 'string') out[key] = v.trim().slice(0, 600);
+  }
+  return out;
+}
+
+/** Isian form: data dari database, atau teks bawaan untuk 4 produk awal. */
+export function toScentFields(p: ScentFields & { name: string }): ScentFields {
+  const out = emptyScentFields();
+  if (SCENT_KEYS.some((k) => p[k])) {
+    for (const k of SCENT_KEYS) out[k] = p[k];
+    return out;
+  }
+  const c = getScentCopy(p.name);
+  if (!c) return out;
+  return {
+    scentVibe: c.vibe,
+    topNotes: c.top.join(', '),
+    middleNotes: c.middle.join(', '),
+    baseNotes: c.base.join(', '),
+    performance: c.performance,
+    closing: c.closing,
+  };
+}
+
+/** Data untuk halaman produk. Null jika produk belum punya komposisi aroma. */
+export function resolveScent(p: ScentFields & { name: string }): ScentCopy | null {
+  const f = toScentFields(p);
+  if (!SCENT_KEYS.some((k) => f[k])) return null;
+  const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
+  return {
+    vibe: f.scentVibe,
+    top: list(f.topNotes),
+    middle: list(f.middleNotes),
+    base: list(f.baseNotes),
+    performance: f.performance,
+    closing: f.closing,
+  };
+}

@@ -14,19 +14,26 @@ export async function restoreStock(tx: Tx, transactionId: number): Promise<void>
 }
 
 /**
- * Ubah transaksi `pending` yang lewat `expiredAt` menjadi `expired` dan kembalikan stok.
- * Idempotent: update memakai kondisi status = 'pending' sehingga stok tidak pernah dikembalikan dua kali.
+ * Ubah transaksi yang belum dibayar (`pending` / `waiting_shipping`) dan lewat `expiredAt`
+ * menjadi `expired`, lalu kembalikan stok. `waiting_verification` tidak disentuh karena
+ * pembeli sudah mengaku transfer.
+ * Idempotent: update memakai kondisi status + expiredAt sehingga stok tidak pernah dikembalikan dua kali.
  */
 export async function releaseExpiredTransactions(): Promise<number> {
+  const now = new Date();
+  const overdue: Prisma.TransactionWhereInput = {
+    status: { in: ['pending', 'waiting_shipping'] },
+    expiredAt: { lt: now },
+  };
   const expired = await prisma.transaction.findMany({
-    where: { status: 'pending', expiredAt: { lt: new Date() } },
+    where: overdue,
     select: { id: true },
   });
   let released = 0;
   for (const { id } of expired) {
     await prisma.$transaction(async (tx) => {
       const res = await tx.transaction.updateMany({
-        where: { id, status: 'pending' },
+        where: { id, ...overdue },
         data: { status: 'expired' },
       });
       if (res.count === 0) return;

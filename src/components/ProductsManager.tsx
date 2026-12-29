@@ -5,6 +5,16 @@ import { useRouter } from 'next/navigation';
 import { formatRupiah } from '@/lib/format';
 import { cropTo4x5 } from '@/lib/cropImage';
 import { MAX_PRODUCT_IMAGES } from '@/lib/productImages';
+import { emptyScentFields, toScentFields, type ScentFields } from '@/lib/scentCopy';
+
+const SCENT_INPUTS: { key: keyof ScentFields; label: string; placeholder: string; long?: boolean }[] = [
+  { key: 'scentVibe', label: 'Karakter Aroma', placeholder: 'Fresh • Fruity • Citrus' },
+  { key: 'topNotes', label: 'Top Notes (pisahkan dengan koma)', placeholder: 'Black Currant, Orange, Mint' },
+  { key: 'middleNotes', label: 'Middle Notes (pisahkan dengan koma)', placeholder: 'Apricot, Basil, Rose' },
+  { key: 'baseNotes', label: 'Base Notes (pisahkan dengan koma)', placeholder: 'Fig, Amberwood' },
+  { key: 'performance', label: 'Konsentrasi & Ketahanan', placeholder: 'Concentration: Eau de Parfum · Longevity: 6–8 Hours' },
+  { key: 'closing', label: 'Kalimat Penutup', placeholder: 'Cerita singkat tentang parfum ini...', long: true },
+];
 
 export type ProductItem = {
   id: number;
@@ -14,7 +24,7 @@ export type ProductItem = {
   stock: number;
   imageUrl: string;
   images: string[];
-};
+} & ScentFields;
 
 export default function ProductsManager({ initialProducts }: { initialProducts: ProductItem[] }) {
   const router = useRouter();
@@ -27,6 +37,7 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
   const [stock, setStock] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [urlInput, setUrlInput] = useState('');
+  const [scent, setScent] = useState<ScentFields>(emptyScentFields);
   const [processing, setProcessing] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -41,6 +52,7 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
     setStock('');
     setImages([]);
     setUrlInput('');
+    setScent(emptyScentFields());
   }
 
   function startEdit(p: ProductItem) {
@@ -51,6 +63,7 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
     setDescription(p.description);
     setPrice(String(p.price));
     setStock(String(p.stock));
+    setScent(toScentFields(p));
     // produk lama belum punya daftar slide: pakai foto sampulnya
     setImages(p.images.length ? p.images : [p.imageUrl]);
     setUrlInput('');
@@ -110,6 +123,7 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
         price: Number(price),
         stock: Number(stock),
         images,
+        ...scent,
       };
 
       const url = editingId ? `/api/admin/products/${editingId}` : '/api/admin/products';
@@ -245,6 +259,32 @@ export default function ProductsManager({ initialProducts }: { initialProducts: 
             className="input"
           />
         </div>
+
+        <fieldset className="space-y-3">
+          <legend className="label">Komposisi Aroma (opsional)</legend>
+          <p className="text-xs text-mute">Tampil di halaman produk pada bagian “Notes that linger”.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {SCENT_INPUTS.map(({ key, label, placeholder, long }) => {
+              const props = {
+                id: `p-${key}`,
+                value: scent[key],
+                placeholder,
+                maxLength: 600,
+                className: 'input',
+                onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+                  const { value } = e.target;
+                  setScent((prev) => ({ ...prev, [key]: value }));
+                },
+              };
+              return (
+                <div key={key} className={long ? 'sm:col-span-2' : undefined}>
+                  <label className="label" htmlFor={props.id}>{label}</label>
+                  {long ? <textarea rows={3} {...props} /> : <input type="text" {...props} />}
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
 
         <fieldset className="space-y-3">
           <legend className="label">

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAdminApi } from '@/lib/adminAuth';
 import { jsonError, handleError } from '@/lib/http';
 import { parseImages } from '@/lib/productImages';
+import { parseScentFields } from '@/lib/scentCopy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     const images = parseImages(body?.images);
     const price = Number(body?.price);
     const stock = Number(body?.stock);
+    const scent = parseScentFields(body);
 
     if (!name) return jsonError('Nama produk wajib diisi.');
     if (!images) return jsonError('Unggah 1 sampai 3 foto produk yang valid.');
@@ -29,7 +31,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
     const product = await prisma.product.update({
       where: { id },
-      data: { name, description, price, stock, images, imageUrl: images[0] },
+      data: { name, description, price, stock, images, imageUrl: images[0], ...scent },
     });
 
     return NextResponse.json({ product });

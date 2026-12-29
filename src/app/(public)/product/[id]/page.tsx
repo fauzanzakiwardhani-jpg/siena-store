@@ -8,7 +8,7 @@ import AddToCartPanel from '@/components/AddToCartPanel';
 import ProductGrid from '@/components/ProductGrid';
 import ProductCarousel from '@/components/ProductCarousel';
 import { Reveal } from '@/components/MotionProvider';
-import { getScentCopy } from '@/lib/scentCopy';
+import { resolveScent } from '@/lib/scentCopy';
 import { getSoldMap } from '@/lib/sales';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +28,7 @@ export default async function ProductPage({ params }: { params: { id: string } }
   const p = await getProduct(params.id);
   if (!p) notFound();
   const { tagline, rest } = splitDescription(p.description);
-  const scent = getScentCopy(p.name);
+  const scent = resolveScent(p);
   const soldMap = await getSoldMap();
   const sold = soldMap.get(p.id) ?? 0;
   const others = (await prisma.product.findMany({ where: { id: { not: p.id } }, orderBy: { id: 'asc' } }))
@@ -77,4 +77,4 @@ export default async function ProductPage({ params }: { params: { id: string } }
   );
 }
 
-function Note({ label, values }: { label: string; values: string[] }) { return <div className="note-row"><span>{label}</span><strong>{values.join(' · ')}</strong></div>; }
+function Note({ label, values }: { label: string; values: string[] }) { if (!values.length) return null; return <div className="note-row"><span>{label}</span><strong>{values.join(' · ')}</strong></div>; }

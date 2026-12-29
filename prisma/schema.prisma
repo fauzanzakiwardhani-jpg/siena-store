@@ -16,6 +16,13 @@ model Product {
   imageUrl    String // foto sampul (= images[0])
   images      String[]          @default([]) // slide foto, maksimal 3
   createdAt   DateTime          @default(now())
+  // Komposisi aroma (tampil di halaman produk). Notes dipisah koma.
+  scentVibe   String            @default("")
+  topNotes    String            @default("")
+  middleNotes String            @default("")
+  baseNotes   String            @default("")
+  performance String            @default("")
+  closing     String            @default("")
   items       TransactionItem[]
 }
 
